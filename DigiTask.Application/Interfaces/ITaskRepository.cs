@@ -1,0 +1,49 @@
+﻿
+using DigiTask.Application.DTOs;
+using DigiTask.Core.Entities;
+using DigiTask.Core.Enum;
+
+namespace DigiTask.Application.Interfaces
+{
+    public interface ITaskRepository
+    {
+        Task<TaskEntity> CreateAsync(TaskEntity task);
+
+        Task<(IEnumerable<TaskEntity> Items, int TotalCount)> GetAllAsync(
+            int page,
+            int pageSize,
+            string? search,
+            TaskStatusType? status,
+            PriorityType? priority,
+            DepartmentType? department,
+            bool assignedToMe,
+            int? userId);
+
+        Task<TaskEntity?> GetByIdAsync(int id);
+
+        Task UpdateAsync(TaskEntity task);
+
+        Task DeleteAsync(TaskEntity task);
+
+        Task<int> GetTotalTasksCountAsync();
+
+        Task<int> GetCompletedTasksCountAsync();
+        Task<int> GetHighPriorityOverdueTasksCountAsync();
+        Task<int> GetActiveTasksCountAsync();
+        //Task<List<RecentTaskDto>> GetRecentTasksAsync(int count);
+        Task<List<RecentTaskDto>> GetRecentTasksAsync(
+    int count,
+    DepartmentType? department);
+        //Task<TaskStatusOverviewDto> GetTaskStatusOverviewAsync();
+
+        Task<TaskStatusOverviewDto> GetTaskStatusOverviewAsync(
+    DepartmentType? department);
+        Task<int> GetOverdueTasksCountAsync();
+
+        Task<List<EmployeePerformanceDto>> GetEmployeePerformanceAsync(
+          DepartmentType? department,
+          PerformanceFilterType filterType);
+
+
+    }
+}

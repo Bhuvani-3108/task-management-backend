@@ -1,0 +1,23 @@
+﻿using DigiTask.Core.Enum;
+
+namespace DigiTask.Application.DTOs
+{
+    public class RecentTaskDto
+    {
+        public int TaskId { get; set; }
+
+        public string TaskName { get; set; } = string.Empty;
+
+        public string AssignedTo { get; set; } = string.Empty;
+
+        public string AssignedBy { get; set; } = string.Empty;
+
+        public DateTime Deadline { get; set; }
+
+        public PriorityType Priority { get; set; }
+
+        public TaskStatusType Status { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+    }
+}
