@@ -23,7 +23,6 @@ namespace DigiTask.Application.DTOs
         public GenderType Gender { get; set; }
         public DateTime CreatedAt { get; set; }
 
-
         public string? ProfileImageUrl { get; set; }
         public string PhoneNumber { get; set; } = string.Empty;
 
