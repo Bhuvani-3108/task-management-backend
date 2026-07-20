@@ -16,7 +16,7 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasks
         public PriorityType? Priority { get; set; }
         public DepartmentType? Department { get; set; }
         public bool AssignedToMe { get; set; }
-
+        public List<int>? AssignedToIds { get; set; }
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
     }
@@ -27,7 +27,6 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasks
         private readonly ITaskRepository _taskRepository;
         private readonly ICurrentUserService _currentUserService;
         private readonly IUserDisplayService _userDisplayService;
-        //private readonly IHttpContextAccessor _httpContextAccessor;
 
         public GetTasksQueryHandler(
          ITaskRepository taskRepository,
@@ -51,45 +50,16 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasks
             }
 
             var (items, totalCount) =
-                await _taskRepository.GetAllAsync(
-                    request.Page,
-                    request.PageSize,
-                    request.Search,
-                    request.Status,
-                    request.Priority,
-                    request.Department,
-                    request.AssignedToMe,
-                    userId);
-
-            //var result = items.Select(task => new TaskDto
-            //{
-            //    Id = task.Id,
-            //    TaskName = task.TaskName,
-            //    Department = task.Department,
-            //    AssignedToId = task.AssignedToId,
-            //    AssignedToName = task.AssignedTo.FirstName + " " + task.AssignedTo.LastName,
-            //    AssignedById = task.AssignedById,
-            //    AssignedByName = task.AssignedBy.FirstName + " " + task.AssignedBy.LastName,
-            //    Deadline = task.Deadline,
-            //    Priority = task.Priority,
-            //    Description = task.Description,
-            //    Status = task.Status,
-            //    CreatedAt = task.CreatedAt,
-            //    StartedAt = task.StartedAt,
-            //    CompletedAt = task.CompletedAt,
-            //    //WorkedHours = task.WorkedHours
-            //    //            WorkedHours = task.WorkedHours.HasValue
-            //    //? Math.Round(task.WorkedHours.Value, 2)
-            //    //: null,
-
-
-            //    WorkedTime =
-            //        task.StartedAt.HasValue &&
-            //        task.CompletedAt.HasValue
-            //            ? (task.CompletedAt.Value - task.StartedAt.Value)
-            //                .ToString(@"hh\:mm\:ss")
-            //            : null}).ToList();
-
+           await _taskRepository.GetAllAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                request.Status,
+                request.Priority,
+                request.Department,
+                request.AssignedToMe,
+                userId,
+                request.AssignedToIds);
 
             var result = new List<TaskDto>();
 
@@ -100,10 +70,13 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasks
                     Id = task.Id,
                     TaskName = task.TaskName,
                     Department = task.Department,
+                    AssignedToIds = task.TaskAssignees
+                        .Select(x => x.EmployeeId)
+                        .ToList(),
 
-                    AssignedToId = task.AssignedToId,
-                    AssignedToName =
-                        $"{task.AssignedTo.FirstName} {task.AssignedTo.LastName}",
+                    AssignedToNames = task.TaskAssignees
+                        .Select(x => $"{x.Employee.FirstName} {x.Employee.LastName}")
+                        .ToList(),
 
                     AssignedById = task.AssignedById,
                     AssignedByName =
@@ -118,7 +91,6 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasks
                     CreatedAt = task.CreatedAt,
                     StartedAt = task.StartedAt,
                     CompletedAt = task.CompletedAt,
-
                     WorkedTime =
                         task.StartedAt.HasValue &&
                         task.CompletedAt.HasValue

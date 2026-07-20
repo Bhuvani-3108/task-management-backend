@@ -37,7 +37,13 @@ namespace DigiTask.Core.Entities
         public ICollection<TaskEntity> CreatedTasks { get; set; }
             = new List<TaskEntity>();
 
-        public DateTime UpdatedAt { get; set; } 
+        public ICollection<TaskAssignee> TaskAssignees { get; set; }
+    = new List<TaskAssignee>();
+
+        public DateTime UpdatedAt { get; set; }
+
+        public ICollection<TaskActivityEntity> TaskActivities { get; set; }
+    = new List<TaskActivityEntity>();
 
     }
 }

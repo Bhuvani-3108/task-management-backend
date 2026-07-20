@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
 
+
 namespace DigiTask.Api.Controllers
 {
     [Route("api/[controller]")]
@@ -54,9 +55,8 @@ namespace DigiTask.Api.Controllers
         [HttpGet("performance")]
         [Permission("View Dashboard")]
         public async Task<ActionResult<ApiResponse<List<EmployeePerformanceDto>>>> GetPerformance(
-
-      [FromQuery] DepartmentType? department,
-    [FromQuery] PerformanceFilterType filterType = PerformanceFilterType.Monthly)
+            [FromQuery] DepartmentType? department,
+            [FromQuery] PerformanceFilterType filterType = PerformanceFilterType.Monthly)
     {
         var role = Enum.Parse<RoleType>(
             User.FindFirst(ClaimTypes.Role)!.Value);

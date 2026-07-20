@@ -1,9 +1,11 @@
 ﻿
+using DigiTask.Application.Common.Validation;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
 using DigiTask.Core.Entities;
 using DigiTask.Core.Enum;
 using MediatR;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
 {
@@ -15,11 +17,15 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
 
         public int AssignedToId { get; set; }
 
+        [BindNever]
+        public int AssignedById { get; set; }
+
+        [BindNever]
+        public RoleType AssignedByRole { get; set; }
+
         public DateTime Deadline { get; set; }
 
         public PriorityType Priority { get; set; }
-
-        public TaskStatusType Status { get; set; }
 
         public string Description { get; set; } = string.Empty;
     }
@@ -32,36 +38,29 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
         private readonly IEmployeeRepository _employeeRepository;
         private readonly IDateTimeProvider _dateTimeProvider;
         private readonly INotificationService _notificationService;
+        private readonly IUserDisplayService _userDisplayService;
 
         public CreateSubTaskCommandHandler(
             ISubTaskRepository subTaskRepository,
             ITaskRepository taskRepository,
             IEmployeeRepository employeeRepository,
             IDateTimeProvider dateTimeProvider,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            IUserDisplayService userDisplayService)
         {
             _subTaskRepository = subTaskRepository;
             _taskRepository = taskRepository;
             _employeeRepository = employeeRepository;
             _dateTimeProvider = dateTimeProvider;
             _notificationService = notificationService;
+            _userDisplayService = userDisplayService;
         }
 
         public async Task<SubTaskDto> Handle(
             CreateSubTaskCommand request,
             CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(request.SubTaskName))
-                throw new ArgumentException("Sub Task Name is required.");
-
-            if (string.IsNullOrWhiteSpace(request.Description))
-                throw new ArgumentException("Description is required.");
-
-            if (request.AssignedToId <= 0)
-                throw new ArgumentException("Assigned employee is required.");
-
-            if (request.Deadline <= _dateTimeProvider.Now)
-                throw new ArgumentException("Deadline must be future date.");
+            SubTaskValidation.Validate(request, _dateTimeProvider);
 
             var task =
                 await _taskRepository.GetByIdAsync(request.TaskId);
@@ -75,6 +74,19 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
             if (employee is null)
                 throw new KeyNotFoundException("Assigned employee not found.");
 
+            if (!employee.IsActive)
+                throw new ArgumentException("Cannot assign subtask to an inactive employee.");
+
+            if (employee.Department != task.Department)
+            {
+                throw new ArgumentException(
+                    "Selected employee does not belong to the task department.");
+            }
+            var assignedByName =
+                await _userDisplayService.GetUserDisplayName(
+                    request.AssignedById,
+                    request.AssignedByRole);
+
             var subTask = new SubTaskEntity
             {
                 TaskId = request.TaskId,
@@ -85,32 +97,71 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
                 Description = request.Description.Trim(),
                 Status = TaskStatusType.ToDo,
                 CreatedAt = _dateTimeProvider.Now,
-
-                AssignedById = task.AssignedById
+                AssignedById = request.AssignedById,
+                AssignedByRole = request.AssignedByRole,
             };
 
             var createdSubTask =
                 await _subTaskRepository.CreateAsync(subTask);
 
+            task.Activities.Add(new TaskActivityEntity
+            {
+                TaskId = task.Id,
+                ActivityType = TaskActivityType.SubTaskCreated,
+                ChangedById = request.AssignedById,
+                ChangedByRole = request.AssignedByRole,
+                OldValue = string.Empty,
+                NewValue = createdSubTask.SubTaskName,
+                CreatedAt = _dateTimeProvider.Now
+            });
+
+            createdSubTask.Activities.Add(new SubTaskActivityEntity
+            {
+                SubTaskId = createdSubTask.Id,
+                ActivityType = SubTaskActivityType.Assigned,
+                ChangedById = request.AssignedById,
+                ChangedByRole = request.AssignedByRole,
+                AssignedToId = createdSubTask.AssignedToId,
+                CreatedAt = _dateTimeProvider.Now
+            });
+
+            createdSubTask.Activities.Add(new SubTaskActivityEntity
+            {
+                SubTaskId = createdSubTask.Id,
+                ActivityType = SubTaskActivityType.SubTaskCreated,
+                ChangedById = request.AssignedById,
+                ChangedByRole = request.AssignedByRole,
+                OldValue = string.Empty,
+                NewValue = createdSubTask.SubTaskName,
+                CreatedAt = _dateTimeProvider.Now
+            });
+
+            await _taskRepository.UpdateAsync(task);
+
+            await _subTaskRepository.UpdateAsync(createdSubTask);
+
             await _notificationService.SendNotificationAsync(
                 createdSubTask.AssignedToId,
-                $"New SubTask assigned: {createdSubTask.SubTaskName} in Task '{task.TaskName}'"
-            );
+                RoleType.Employee,
+                "New Sub Task Assigned",
+                $"New sub task '{createdSubTask.SubTaskName}' assigned by {assignedByName}.",
+                NotificationType.SubTaskAssigned,
+                createdSubTask.Id);
 
             return new SubTaskDto
             {
                 Id = createdSubTask.Id,
                 TaskId = createdSubTask.TaskId,
                 SubTaskName = createdSubTask.SubTaskName,
-
                 AssignedToId = createdSubTask.AssignedToId,
-                AssignedToName =
-                    $"{employee.FirstName} {employee.LastName}",
-
+                AssignedToName = $"{employee.FirstName} {employee.LastName}",
                 Deadline = createdSubTask.Deadline,
                 Priority = createdSubTask.Priority,
                 Description = createdSubTask.Description,
-                Status = createdSubTask.Status
+                Status = createdSubTask.Status,
+                CreatedAt = createdSubTask.CreatedAt,
+                StartedAt = createdSubTask.StartedAt,
+                CompletedAt = createdSubTask.CompletedAt,
             };
         }
     }

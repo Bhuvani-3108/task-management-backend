@@ -35,6 +35,7 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasksWithSubTasks
                 null,
                 null,
                 false,
+                null,
                 null);
 
             var result = items.Select(task => new TaskWithSubTasksDto

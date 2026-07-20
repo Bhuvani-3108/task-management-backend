@@ -34,10 +34,9 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetTaskStatusOverview
             GetTaskStatusOverviewQuery request,
             CancellationToken cancellationToken)
         {
-            //return await _taskRepository
-            //    .GetTaskStatusOverviewAsync(request.Department);
+          
             return await _taskRepository.GetTaskStatusOverviewAsync(
-    request.Department);
+                request.Department);
         }
     }
 }

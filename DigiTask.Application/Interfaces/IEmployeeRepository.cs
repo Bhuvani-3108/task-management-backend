@@ -29,6 +29,7 @@ namespace DigiTask.Application.Interfaces
         bool? isActive,
         int page,
         int pageSize);
+        Task<List<EmployeeEntity>> GetByDepartmentAsync(DepartmentType department);
     }
 
 }

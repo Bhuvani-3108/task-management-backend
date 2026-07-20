@@ -26,26 +26,35 @@ namespace DigiTask.Infrastructure.Repositories
         }
 
         public async Task<(IEnumerable<TaskEntity> Items, int TotalCount)> GetAllAsync(
-            int page,
-            int pageSize,
-            string? search,
-            TaskStatusType? status,
-            PriorityType? priority,
-            DepartmentType? department,
-            bool assignedToMe,
-            int? userId)
+              int page,
+              int pageSize,
+              string? search,
+              TaskStatusType? status,
+              PriorityType? priority,
+              DepartmentType? department,
+              bool assignedToMe,
+              int? userId,
+              List<int>? assignedToIds)
         {
             var query = _context.Tasks
-                .Include(x => x.AssignedTo)
-                .Include(x => x.AssignedBy)
-                .Include(x => x.Attachments)
-                .Include(x => x.SubTasks)
-                .Where(x => !x.IsDeleted)
-                .AsQueryable();
+             .Include(x => x.TaskAssignees)
+                 .ThenInclude(x => x.Employee)
+             .Include(x => x.AssignedBy)
+             .Include(x => x.Attachments)
+             .Include(x => x.SubTasks)
+             .Where(x => !x.IsDeleted)
+             .AsQueryable();
 
             if (assignedToMe && userId.HasValue)
             {
-                query = query.Where(x => x.AssignedToId == userId);
+                query = query.Where(x =>
+                    x.TaskAssignees.Any(a => a.EmployeeId == userId));
+            }
+
+            if (assignedToIds != null && assignedToIds.Any())
+            {
+                query = query.Where(x =>
+                    x.TaskAssignees.Any(a => assignedToIds.Contains(a.EmployeeId)));
             }
 
             if (department.HasValue)
@@ -87,6 +96,10 @@ namespace DigiTask.Infrastructure.Repositories
                 .Include(x => x.AssignedTo)
                 .Include(x => x.AssignedBy)
                 .Include(x => x.Attachments)
+                .Include(x => x.Activities)
+                .Include(x => x.TaskAssignees)
+                .ThenInclude(x => x.Employee)
+                .Include(t => t.SubTasks.Where(st => !st.IsDeleted))
                 .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
         }
 
@@ -207,10 +220,7 @@ namespace DigiTask.Infrastructure.Repositories
 public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
     int count,
     DepartmentType? department)        {
-            //return await _context.Tasks
-            //    .Include(x => x.AssignedTo)
-            //    .Include(x => x.AssignedBy)
-            //    .Where(x => !x.IsDeleted)
+            
             var query = _context.Tasks
                 .Include(x => x.AssignedTo)
                 .Include(x => x.AssignedBy)
@@ -320,6 +330,34 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
             return result;
         }
 
+        public async Task<TaskEntity?> GetByIdWithAssigneesAsync(int id)
+        {
+            return await _context.Tasks
+                .Include(x => x.TaskAssignees)
+                    .ThenInclude(x => x.Employee)
+
+                .Include(x => x.Attachments)
+
+                .Include(x => x.SubTasks.Where(st => !st.IsDeleted))
+                    .ThenInclude(st => st.AssignedTo)
+
+                .Include(x => x.Activities)
+                    .ThenInclude(a => a.ChangedBy)
+
+                .Include(x => x.Activities)
+                    .ThenInclude(a => a.AssignedTo)
+
+                 .Include(x => x.SubTasks.Where(st => !st.IsDeleted))
+                    .ThenInclude(st => st.Activities)
+                        .ThenInclude(a => a.ChangedBy)
+
+                .Include(x => x.SubTasks.Where(st => !st.IsDeleted))
+                    .ThenInclude(st => st.Activities)
+                        .ThenInclude(a => a.AssignedTo)
+
+                .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+
+        }
 
     }
 }

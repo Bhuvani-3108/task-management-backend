@@ -34,6 +34,8 @@ namespace DigiTask.Application.DTOs
         public double? WorkedHours { get; set; }
 
         public string? WorkedTime { get; set; }
+
+        public List<SubTaskActivityDto> Activities { get; set; } = new();
     }
 
     public class CreateSubTaskDto

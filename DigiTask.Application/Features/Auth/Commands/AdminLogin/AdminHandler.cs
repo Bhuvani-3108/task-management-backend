@@ -58,6 +58,7 @@ namespace DigiTask.Application.Features.Auth.Commands.Login
                 var refreshToken =
                     _tokenService.GenerateRefreshToken();
 
+
                 await _refreshTokenRepo.AddAsync(
                     new RefreshTokenEntity
                     {
@@ -83,9 +84,7 @@ namespace DigiTask.Application.Features.Auth.Commands.Login
 
             // EMPLOYEE LOGIN
 
-            var employee =
-                await _employeeRepo.GetByEmailAsync(
-                    request.Email);
+            var employee = await _employeeRepo.GetByEmailAsync(request.Email);
 
             if (employee != null)
             {
@@ -136,8 +135,7 @@ namespace DigiTask.Application.Features.Auth.Commands.Login
                 };
             }
 
-            throw new UnauthorizedAccessException(
-                "Invalid email or password.");
+            throw new UnauthorizedAccessException("Invalid email or password.");
         }
     }
 }

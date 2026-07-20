@@ -27,7 +27,7 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTaskById
             GetTaskByIdQuery request,
             CancellationToken cancellationToken)
         {
-            var task = await _taskRepository.GetByIdAsync(request.Id);
+            var task = await _taskRepository.GetByIdWithAssigneesAsync(request.Id);
 
             if (task is null)
             {
@@ -39,21 +39,50 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTaskById
                 await _userDisplayService.GetUserDisplayName(
                     task.AssignedById,
                     task.AssignedByRole);
+
+            var activities = new List<TaskActivityDto>();
+
+            foreach (var activity in task.Activities.OrderByDescending(x => x.CreatedAt))
+            {
+                var changedByName = await _userDisplayService.GetUserDisplayName(
+                    activity.ChangedById,
+                    activity.ChangedByRole);
+
+                activities.Add(new TaskActivityDto
+                {
+                    Id = activity.Id,
+                    ActivityType = activity.ActivityType,
+                    ChangedById = activity.ChangedById,
+                    AssignedToId = activity.AssignedToId,
+                    ChangedByName = changedByName,
+
+                    AssignedToName = activity.AssignedTo != null
+                        ? $"{activity.AssignedTo.FirstName} {activity.AssignedTo.LastName}"
+                        : null,
+
+                    OldValue = activity.OldValue,
+                    NewValue = activity.NewValue,
+                    CreatedAt = activity.CreatedAt
+                });
+            }
+
+
+
             return new TaskDto
             {
                 Id = task.Id,
                 TaskName = task.TaskName,
                 Department = task.Department,
+                AssignedToIds = task.TaskAssignees
+                    .Select(x => x.EmployeeId)
+                    .ToList(),
 
-                AssignedToId = task.AssignedToId,
-                AssignedToName =
-        task.AssignedTo.FirstName + " " +
-        task.AssignedTo.LastName,
+                AssignedToNames = task.TaskAssignees
+                    .Select(x => $"{x.Employee.FirstName} {x.Employee.LastName}")
+                    .ToList(),
 
                 AssignedById = task.AssignedById,
-                //        AssignedByName =
-                //task.AssignedBy.FirstName + " " +
-                //task.AssignedBy.LastName,
+        
                 AssignedByName = assignedByName,
 
                 Deadline = task.Deadline,
@@ -65,25 +94,69 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTaskById
                 StartedAt = task.StartedAt,
                 CompletedAt = task.CompletedAt,
 
-        //        WorkedHours = task.WorkedHours.HasValue
-        //? Math.Round(task.WorkedHours.Value, 2)
-        //: null,
-
                 WorkedTime =
-    task.StartedAt.HasValue &&
-    task.CompletedAt.HasValue
-        ? (task.CompletedAt.Value - task.StartedAt.Value)
-            .ToString(@"hh\:mm\:ss")
+                    task.StartedAt.HasValue &&
+                    task.CompletedAt.HasValue
+                        ? (task.CompletedAt.Value - task.StartedAt.Value)
+                            .ToString(@"hh\:mm\:ss")
         : null,
 
                 Attachments = task.Attachments
-        .Select(x => new TaskAttachmentDto
-        {
-            Id = x.Id,
-            FileName = x.FileName,
-            FilePath = x.FilePath
-        })
-        .ToList()
+                    .Select(x => new TaskAttachmentDto
+                    {
+                        Id = x.Id,
+                        FileName = x.FileName,
+                        FilePath = x.FilePath
+                    })
+                          .ToList(),
+
+                SubTasks = task.SubTasks
+                    .Select(st => new SubTaskDto
+                    {
+                        Id = st.Id,
+                        TaskId = st.TaskId,
+                        SubTaskName = st.SubTaskName,
+                        AssignedToId = st.AssignedToId,
+                        AssignedToName = st.AssignedTo != null
+                            ? $"{st.AssignedTo.FirstName} {st.AssignedTo.LastName}"
+                            : string.Empty,
+                        Deadline = st.Deadline,
+                        Priority = st.Priority,
+                        Description = st.Description,
+                        Status = st.Status,
+                        CreatedAt = st.CreatedAt,
+                        StartedAt = st.StartedAt,
+                        CompletedAt = st.CompletedAt,
+                        WorkedTime =
+                            st.StartedAt.HasValue &&
+                            st.CompletedAt.HasValue
+                                ? (st.CompletedAt.Value - st.StartedAt.Value)
+                                    .ToString(@"hh\:mm\:ss")
+                                : null,
+
+                Activities = st.Activities
+                    .OrderByDescending(a => a.CreatedAt)
+                    .Select(a => new SubTaskActivityDto
+                    {
+                        Id = a.Id,
+                        ActivityType = a.ActivityType,
+                        ChangedById = a.ChangedById,
+                        ChangedByName = a.ChangedBy != null
+                            ? $"{a.ChangedBy.FirstName} {a.ChangedBy.LastName}"
+                            : string.Empty,
+                        AssignedToId = a.AssignedToId,
+                        AssignedToName = a.AssignedTo != null
+                            ? $"{a.AssignedTo.FirstName} {a.AssignedTo.LastName}"
+                            : null,
+                        OldValue = a.OldValue,
+                        NewValue = a.NewValue,
+                        CreatedAt = a.CreatedAt
+                    })
+                    .ToList()
+                    })
+                    .ToList(),
+
+                Activities = activities
             };
         }
     }

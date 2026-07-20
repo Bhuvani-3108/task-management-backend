@@ -56,11 +56,11 @@ namespace DigiTask.Application.Features.SubTasks.Queries.GetAllSubTasks
                     Description = subTask.Description,
                     Status = subTask.Status,
 
-                    CreatedAt = subTask.CreatedAt,
-                    StartedAt = subTask.StartedAt,
-                    CompletedAt = subTask.CompletedAt,
+                    //CreatedAt = subTask.CreatedAt,
+                    //StartedAt = subTask.StartedAt,
+                    //CompletedAt = subTask.CompletedAt,
 
-                    WorkedHours = subTask.WorkedHours,
+                    //WorkedHours = subTask.WorkedHours,
 
                     //WorkedTime = subTask.WorkedHours.HasValue
                     //    ? TimeSpan.FromHours(

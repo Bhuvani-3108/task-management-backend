@@ -14,7 +14,6 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetPerformance
 
         public RoleType Role { get; set; }
 
-        // Used only by SuperAdmin
         public DepartmentType? Department { get; set; }
 
         public PerformanceFilterType FilterType { get; set; }
@@ -43,12 +42,10 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetPerformance
 
             if (request.Role == RoleType.SuperAdmin)
             {
-                // SuperAdmin can choose any department
                 department = request.Department;
             }
             else
             {
-                // Team Lead / Employee always use their own department
                 var employee = await _employeeRepository
                     .GetByIdAsync(request.EmployeeId);
 

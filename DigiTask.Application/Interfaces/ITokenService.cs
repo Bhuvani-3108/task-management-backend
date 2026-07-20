@@ -6,7 +6,6 @@ namespace DigiTask.Application.Interfaces
     {
         string GenerateAccessTokenAdmin(AdminEntity admin);
 
-
         string GenerateAccessTokenEmployee(EmployeeEntity employee);
 
         string GenerateRefreshToken();

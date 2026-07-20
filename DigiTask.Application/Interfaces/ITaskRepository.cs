@@ -10,14 +10,15 @@ namespace DigiTask.Application.Interfaces
         Task<TaskEntity> CreateAsync(TaskEntity task);
 
         Task<(IEnumerable<TaskEntity> Items, int TotalCount)> GetAllAsync(
-            int page,
-            int pageSize,
-            string? search,
-            TaskStatusType? status,
-            PriorityType? priority,
-            DepartmentType? department,
-            bool assignedToMe,
-            int? userId);
+               int page,
+               int pageSize,
+               string? search,
+               TaskStatusType? status,
+               PriorityType? priority,
+               DepartmentType? department,
+               bool assignedToMe,
+               int? userId,
+               List<int>? assignedToIds);
 
         Task<TaskEntity?> GetByIdAsync(int id);
 
@@ -44,6 +45,7 @@ namespace DigiTask.Application.Interfaces
           DepartmentType? department,
           PerformanceFilterType filterType);
 
+        Task<TaskEntity?> GetByIdWithAssigneesAsync(int id);
 
     }
 }

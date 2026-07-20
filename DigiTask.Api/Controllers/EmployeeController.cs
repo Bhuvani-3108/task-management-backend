@@ -7,6 +7,8 @@ using DigiTask.Application.Features.Employees.Commands.UpdateEmployee;
 using DigiTask.Application.Features.Employees.Commands.UpdateEmployeeStatus;
 using DigiTask.Application.Features.Employees.Queries.GetAllEmployees;
 using DigiTask.Application.Features.Employees.Queries.GetEmployeeById;
+using DigiTask.Application.Features.Employees.Queries.GetEmployeesByDepartment;
+using DigiTask.Core.Enum;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -146,6 +148,24 @@ namespace DigiTask.API.Controllers
                 ApiResponse<EmployeeDto>.SuccessResponse(
                     result,
                     "Profile fetched successfully"));
+        }
+
+
+
+        [HttpGet("department/{department}")]
+        [Permission("View Employee")]
+        public async Task<ActionResult<ApiResponse<List<EmployeeDropdownDto>>>> GetEmployeesByDepartment(
+    DepartmentType department)
+        {
+            var result = await _mediator.Send(
+                new GetEmployeesByDepartmentQuery
+                {
+                    Department = department
+                });
+
+            return Ok(
+                ApiResponse<List<EmployeeDropdownDto>>
+                    .SuccessResponse(result));
         }
 
     }

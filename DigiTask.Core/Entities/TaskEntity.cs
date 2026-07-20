@@ -45,5 +45,12 @@ namespace DigiTask.Core.Entities
         public ICollection<SubTaskEntity> SubTasks { get; set; }
     = new List<SubTaskEntity>();
 
+        public ICollection<TaskAssignee> TaskAssignees { get; set; }
+    = new List<TaskAssignee>();
+
+
+        public ICollection<TaskActivityEntity> Activities { get; set; }
+    = new List<TaskActivityEntity>();
+
     }
 }

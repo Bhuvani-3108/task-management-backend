@@ -1,36 +1,45 @@
 ﻿using DigiTask.Core.Entities;
 using DigiTask.Core.Enum;
-
-public class SubTaskEntity
+namespace DigiTask.Core.Entities
 {
-    public int Id { get; set; }
+    public class SubTaskEntity
+    {
+        public int Id { get; set; }
 
-    public int TaskId { get; set; }
-    public TaskEntity Task { get; set; } = null!;
+        public int TaskId { get; set; }
 
-    public string SubTaskName { get; set; } = string.Empty;
+        public TaskEntity Task { get; set; } = null!;
 
-    public int AssignedToId { get; set; }
-    public int AssignedById { get; set; }
+        public string SubTaskName { get; set; } = string.Empty;
 
+        public int AssignedToId { get; set; }
 
-    public DateTime Deadline { get; set; }
+        public EmployeeEntity AssignedTo { get; set; } = null!;
 
-    public PriorityType Priority { get; set; }
+        public int AssignedById { get; set; }
 
-    public string Description { get; set; } = string.Empty;
+        public RoleType AssignedByRole { get; set; }
 
-    public TaskStatusType Status { get; set; }
+        public DateTime Deadline { get; set; }
 
-    public DateTime CreatedAt { get; set; }
+        public PriorityType Priority { get; set; }
 
-    public DateTime? StartedAt { get; set; }
+        public string Description { get; set; } = string.Empty;
 
-    public DateTime? CompletedAt { get; set; }
+        public TaskStatusType Status { get; set; }
 
-    public double WorkedHours { get; set; }
+        public DateTime CreatedAt { get; set; }
 
-    public bool IsDeleted { get; set; }
+        public DateTime? StartedAt { get; set; }
 
-    public DateTime? DeletedAt { get; set; }
+        public DateTime? CompletedAt { get; set; }
+
+        public double WorkedHours { get; set; }
+
+        public bool IsDeleted { get; set; }
+
+        public DateTime? DeletedAt { get; set; }
+        public ICollection<SubTaskActivityEntity> Activities { get; set; }
+    = new List<SubTaskActivityEntity>();
+    }
 }

@@ -1,117 +1,105 @@
-﻿using DigiTask.Application.Common.Authorization;
+﻿
+using DigiTask.Application.Common.Authorization;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace DigiTask.Api.Controllers
 {
-    [ApiController]
-    [Route("api/[controller]")]
-    [Authorize]
-    public class NotificationsController : ControllerBase
-    {
-        private readonly INotificationService _notificationService;
+	[ApiController]
+	[Route("api/[controller]")]
+	[Authorize]
+	public class NotificationsController : ControllerBase
+	{
+		private readonly INotificationService _notificationService;
+		private readonly ICurrentUserService _currentUserService;
 
-        public NotificationsController(
-            INotificationService notificationService)
-        {
-            _notificationService = notificationService;
-        }
 
-        [HttpGet]
-        [Permission("View Notification")]
+		public NotificationsController(
+			INotificationService notificationService,
+			ICurrentUserService currentUserService)
+		{
+			_notificationService = notificationService;
+			_currentUserService = currentUserService;
+		}
 
-        public async Task<ActionResult<List<NotificationDto>>>
-            GetMyNotifications()
-        {
-            var employeeIdClaim =
-                User.FindFirst("EmployeeId")?.Value;
 
-            if (string.IsNullOrEmpty(employeeIdClaim))
-                return Unauthorized();
+		[HttpGet]
+		[Permission("View Notification")]
+		public async Task<ActionResult<List<NotificationDto>>>
+			GetMyNotifications()
+		{
+			var result =
+				await _notificationService
+					.GetNotificationsAsync(
+						_currentUserService.UserId,
+						_currentUserService.Role);
 
-            var employeeId = int.Parse(employeeIdClaim);
+			return Ok(result);
+		}
 
-            var result =
-                await _notificationService
-                    .GetNotificationsAsync(employeeId);
 
-            return Ok(result);
-        }
 
-        [HttpGet("unread-count")]
-        [Permission("View Notification")]
+		[HttpGet("unread-count")]
+		[Permission("View Notification")]
+		public async Task<ActionResult<int>>
+			GetUnreadCount()
+		{
+			var result =
+				await _notificationService
+					.GetUnreadCountAsync(
+						_currentUserService.UserId,
+						_currentUserService.Role);
 
-        public async Task<ActionResult<int>>
-            GetUnreadCount()
-        {
-            var employeeIdClaim =
-                User.FindFirst("EmployeeId")?.Value;
+			return Ok(result);
+		}
 
-            if (string.IsNullOrEmpty(employeeIdClaim))
-                return Unauthorized();
 
-            var employeeId = int.Parse(employeeIdClaim);
 
-            var result =
-                await _notificationService
-                    .GetUnreadCountAsync(employeeId);
+		[HttpPatch("{id}/read")]
+		[Permission("View Notification")]
+		public async Task<IActionResult>
+			MarkAsRead(int id)
+		{
+			await _notificationService
+				.MarkAsReadAsync(
+					id,
+					_currentUserService.UserId,
+					_currentUserService.Role);
 
-            return Ok(result);
-        }
+			return Ok("Notification marked as read");
+		}
 
-        [HttpPatch("{id}/read")]
-        [Permission("View Notification")]
-        public async Task<IActionResult>
-            MarkAsRead(int id)
-        {
-            //await _notificationService
-            //    .MarkAsReadAsync(id);
-            var employeeId = int.Parse(
-    User.FindFirst("EmployeeId")!.Value);
 
-            await _notificationService.MarkAsReadAsync(
-                id,
-                employeeId);
 
-            return Ok("Notification marked as read");
-        }
+		[HttpPatch("read-all")]
+		[Permission("View Notification")]
+		public async Task<IActionResult>
+			MarkAllAsRead()
+		{
+			await _notificationService
+				.MarkAllAsReadAsync(
+					_currentUserService.UserId,
+					_currentUserService.Role);
 
-        [HttpPatch("read-all")]
-        [Permission("View Notification")]
+			return Ok("All notifications marked as read");
+		}
 
-        public async Task<IActionResult> MarkAllAsRead()
-        {
-            var employeeId = int.Parse(
-                User.FindFirst("EmployeeId")!.Value);
 
-            await _notificationService
-                .MarkAllAsReadAsync(employeeId);
 
-            return Ok("All notifications marked as read");
-        }
+		[HttpGet("unread")]
+		[Permission("View Notification")]
+		public async Task<ActionResult<List<NotificationDto>>>
+			GetUnreadNotifications()
+		{
+			var result =
+				await _notificationService
+					.GetUnreadNotificationsAsync(
+						_currentUserService.UserId,
+						_currentUserService.Role);
 
-        [HttpGet("unread")]
-        [Permission("View Notification")]
-
-        public async Task<ActionResult<List<NotificationDto>>>
-    GetUnreadNotifications()
-        {
-            var employeeIdClaim =
-                User.FindFirst("EmployeeId")?.Value;
-
-            if (string.IsNullOrEmpty(employeeIdClaim))
-                return Unauthorized();
-
-            var employeeId = int.Parse(employeeIdClaim);
-
-            var result =
-                await _notificationService
-                    .GetUnreadNotificationsAsync(employeeId);
-
-            return Ok(result);
-        }
-    }
+			return Ok(result);
+		}
+	}
 }

@@ -49,7 +49,6 @@ namespace DigiTask.Application.Features.Auth.Commands.RefreshToken
                 storedToken.ExpiresAt <= _dateTimeProvider.Now)
                 throw new UnauthorizedAccessException("Refresh token expired.");
 
-            // ================= ADMIN =================
 
             if (storedToken.Role == RoleType.SuperAdmin)
             {
@@ -72,7 +71,6 @@ namespace DigiTask.Application.Features.Auth.Commands.RefreshToken
                     UserId = admin.Id,
                     Role = RoleType.SuperAdmin,
                     Token = newRefreshToken,
-                    //ExpiresAt = _dateTimeProvider.Now.AddDays(7),
                     ExpiresAt = _dateTimeProvider.Now.AddDays(refreshDays),
                     IsRevoked = false
                 };
@@ -87,14 +85,12 @@ namespace DigiTask.Application.Features.Auth.Commands.RefreshToken
                     Role = admin.Role,
                     AccessToken = newAccessToken,
                     RefreshToken = newRefreshToken,
-                    //ExpiresAt = _dateTimeProvider.Now.AddMinutes(30)
                     ExpiresAt = _dateTimeProvider.Now.AddMinutes(expiryMinutes)
                 };
             }
 
-            // ================= EMPLOYEE =================
 
-            else if (storedToken.Role == RoleType.Employee)
+            else if (storedToken.Role == RoleType.TeamLead||storedToken.Role == RoleType.Employee)
             {
                 var employee =
                     await _employeeRepo.GetByIdAsync(storedToken.UserId);
@@ -118,7 +114,6 @@ namespace DigiTask.Application.Features.Auth.Commands.RefreshToken
                     UserId = employee.Id,
                     Role = employee.Role,
                     Token = newRefreshToken,
-                    //ExpiresAt = _dateTimeProvider.Now.AddDays(7),
                     ExpiresAt = _dateTimeProvider.Now.AddDays(refreshDays),
                     IsRevoked = false
                 };
@@ -133,7 +128,6 @@ namespace DigiTask.Application.Features.Auth.Commands.RefreshToken
                     Role = employee.Role,
                     AccessToken = newAccessToken,
                     RefreshToken = newRefreshToken,
-                    //ExpiresAt = _dateTimeProvider.Now.AddMinutes(30)
                     ExpiresAt = _dateTimeProvider.Now.AddMinutes(expiryMinutes)
                 };
             }

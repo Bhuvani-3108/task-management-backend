@@ -1,30 +1,46 @@
-﻿using DigiTask.Application.DTOs;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿
+using DigiTask.Application.DTOs;
+using DigiTask.Core.Enum;
 
 namespace DigiTask.Application.Interfaces
 {
     public interface INotificationService
     {
         Task SendNotificationAsync(
-            int employeeId,
-            string message);
+            int userId,
+            RoleType role,
+            string title,
+            string message,
+            NotificationType type,
+            int? relatedEntityId);
+
 
         Task<List<NotificationDto>>
-            GetNotificationsAsync(int employeeId);
+            GetNotificationsAsync(
+                int userId,
+                RoleType role);
+
 
         Task<int>
-            GetUnreadCountAsync(int employeeId);
+            GetUnreadCountAsync(
+                int userId,
+                RoleType role);
 
-        //Task MarkAsReadAsync(int notificationId);
+
         Task MarkAsReadAsync(
-    int notificationId,
-    int employeeId);
+            int notificationId,
+            int userId,
+            RoleType role);
 
-        Task MarkAllAsReadAsync(int employeeId);
-        Task<List<NotificationDto>> GetUnreadNotificationsAsync(int employeeId);
+
+        Task MarkAllAsReadAsync(
+            int userId,
+            RoleType role);
+
+
+        Task<List<NotificationDto>>
+            GetUnreadNotificationsAsync(
+                int userId,
+                RoleType role);
     }
 }

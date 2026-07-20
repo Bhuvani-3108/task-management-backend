@@ -67,7 +67,6 @@ namespace DigiTask.Application.DTOs
         public DateTime UpdatedAt { get; set; }
 
         public string? ProfileImageUrl { get; set; }
-        //public IFormFile? ProfileImage { get; set; }
         public string PhoneNumber { get; set; } = string.Empty;
     }
 

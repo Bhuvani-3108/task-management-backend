@@ -1,7 +1,5 @@
-
 using DigiTask.Api.Middleware;
 using DigiTask.Application;
-using DigiTask.Application.Common.Responses;
 using DigiTask.Application.Interfaces;
 using DigiTask.Infrastructure;
 using DigiTask.Infrastructure.Authorization;
@@ -16,9 +14,7 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-
 builder.Services.AddControllers();
-
 
 builder.Services.AddEndpointsApiExplorer();
 
@@ -56,21 +52,20 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 
 var key = Encoding.UTF8.GetBytes(
     jwtSettings["Key"] ?? "ThisIsASecretKeyForDev123");
 
-builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme =
-        JwtBearerDefaults.AuthenticationScheme;
+builder.Services
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme =
+            JwtBearerDefaults.AuthenticationScheme;
 
-    options.DefaultChallengeScheme =
-        JwtBearerDefaults.AuthenticationScheme;
-})
-
+        options.DefaultChallengeScheme =
+            JwtBearerDefaults.AuthenticationScheme;
+    })
     .AddJwtBearer(options =>
     {
         options.RequireHttpsMetadata = false;
@@ -89,37 +84,15 @@ builder.Services.AddAuthentication(options =>
 
                 IssuerSigningKey =
                     new SymmetricSecurityKey(key),
+
+                // Expire exactly at the configured time
                 ClockSkew = TimeSpan.Zero
             };
-
-        options.Events = new JwtBearerEvents
-        {
-            OnChallenge = async context =>
-            {
-                context.HandleResponse();
-
-                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                context.Response.ContentType = "application/json";
-
-                var response = new ApiResponse<string>
-                {
-                    Success = false,
-                    Message = "Unauthorized. Please login again.",
-                    Status = StatusCodes.Status401Unauthorized,
-                    Data = null
-                };
-
-                await context.Response.WriteAsJsonAsync(response);
-            }
-        };
     });
 
-//builder.Services.AddAuthorization();
 builder.Services.AddAuthorization();
 
-builder.Services.AddSingleton<IAuthorizationPolicyProvider,
-    PermissionPolicyProvider>();
-
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplication();
@@ -128,19 +101,25 @@ builder.Services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
 builder.Services.AddHttpContextAccessor();
 
-builder.Services.AddSignalR();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("CorsPolicy", policy =>
+    {
+        policy
+            .WithOrigins("http://localhost:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
 
+builder.Services.AddSignalR();
 
 var app = builder.Build();
 
-
 app.UseGlobalExceptionHandler();
 
-// Configure SignalR
-
-
 app.MapHub<NotificationHub>("/notificationHub");
-
 
 using (var scope = app.Services.CreateScope())
 {
@@ -155,9 +134,13 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
 app.UseStaticFiles();
 
+app.UseCors("CorsPolicy");
+
 app.UseAuthentication();
+
 app.UseAuthorization();
 
 app.MapControllers();

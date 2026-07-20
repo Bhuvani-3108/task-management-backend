@@ -30,6 +30,12 @@ namespace DigiTask.Infrastructure.Data
 
         public DbSet<RolePermissionEntity> RolePermissions { get; set; }
 
+        public DbSet<TaskAssignee> TaskAssignees { get; set; }
+
+        public DbSet<TaskActivityEntity> TaskActivities { get; set; }
+
+        public DbSet<SubTaskActivityEntity> SubTaskActivityType { get; set; }
+
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -54,9 +60,71 @@ namespace DigiTask.Infrastructure.Data
                 .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<RolePermissionEntity>()
-    .HasOne(rp => rp.Permission)
-    .WithMany(p => p.RolePermissions)
-    .HasForeignKey(rp => rp.PermissionId);
+                .HasOne(rp => rp.Permission)
+                .WithMany(p => p.RolePermissions)
+                .HasForeignKey(rp => rp.PermissionId);
+
+
+            modelBuilder.Entity<TaskAssignee>()
+                .HasOne(x => x.Task)
+                .WithMany(x => x.TaskAssignees)
+                .HasForeignKey(x => x.TaskId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<TaskAssignee>()
+                .HasOne(x => x.Employee)
+                .WithMany(x => x.TaskAssignees)
+                .HasForeignKey(x => x.EmployeeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+
+            modelBuilder.Entity<TaskActivityEntity>()
+                .HasOne(x => x.Task)
+                .WithMany(x => x.Activities)
+                .HasForeignKey(x => x.TaskId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<TaskActivityEntity>()
+                .HasOne(x => x.ChangedBy)
+                .WithMany(x => x.TaskActivities)
+                .HasForeignKey(x => x.ChangedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<TaskActivityEntity>()
+                .HasOne(x => x.AssignedTo)
+                .WithMany()
+                .HasForeignKey(x => x.AssignedToId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+
+            modelBuilder.Entity<SubTaskEntity>()
+                .HasOne(x => x.Task)
+                .WithMany(x => x.SubTasks)
+                .HasForeignKey(x => x.TaskId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<SubTaskEntity>()
+                .HasOne(x => x.AssignedTo)
+                .WithMany()
+                .HasForeignKey(x => x.AssignedToId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+
+            modelBuilder.Entity<SubTaskActivityEntity>()
+                .HasOne(x => x.SubTask)
+                .WithMany(x => x.Activities)
+                .HasForeignKey(x => x.SubTaskId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+
+            modelBuilder.Entity<NotificationEntity>()
+                .Property(x => x.Type)
+                .HasConversion<string>();
+
+            modelBuilder.Entity<NotificationEntity>()
+                .Property(x => x.UserRole)
+                .HasConversion<string>();
+
         }
     }
 }

@@ -5,7 +5,6 @@ using DigiTask.Application.DTOs;
 using DigiTask.Application.Features.SubTasks.Commands.CreateSubTask;
 using DigiTask.Application.Features.SubTasks.Commands.DeleteSubTask;
 using DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask;
-using DigiTask.Application.Features.SubTasks.Commands.UpdateSubTaskStatus;
 using DigiTask.Application.Features.SubTasks.Queries.GetAllSubTasks;
 using DigiTask.Application.Features.SubTasks.Queries.GetSubTaskById;
 using MediatR;
@@ -18,18 +17,24 @@ namespace DigiTask.API.Controllers
     public class SubTasksController : ControllerBase
     {
         private readonly IMediator _mediator;
+        private readonly ICurrentUserService _currentUserService;
 
-        public SubTasksController(IMediator mediator)
+        public SubTasksController(
+       IMediator mediator,
+       ICurrentUserService currentUserService)
         {
             _mediator = mediator;
+            _currentUserService = currentUserService;
         }
 
         [HttpPost]
         [Permission("Create Task")]
-
         public async Task<ActionResult<ApiResponse<SubTaskDto>>> CreateSubTask(
-            [FromBody] CreateSubTaskCommand command)
+         [FromBody] CreateSubTaskCommand command)
         {
+            command.AssignedById = _currentUserService.UserId;
+            command.AssignedByRole = _currentUserService.Role;
+
             var result =
                 await _mediator.Send(command);
 
@@ -41,16 +46,15 @@ namespace DigiTask.API.Controllers
 
         [HttpPut("{id}")]
         [Permission("Edit Task")]
-
         public async Task<ActionResult<ApiResponse<SubTaskDto>>> UpdateSubTask(
-
-            int id,
-            [FromBody] UpdateSubTaskCommand command)
+                int id,
+                [FromBody] UpdateSubTaskCommand command)
         {
             command.Id = id;
+            command.UpdatedById = _currentUserService.UserId;
+            command.UpdatedByRole = _currentUserService.Role;
 
-            var result =
-                await _mediator.Send(command);
+            var result = await _mediator.Send(command);
 
             return Ok(
                 ApiResponse<SubTaskDto>.SuccessResponse(
@@ -58,32 +62,15 @@ namespace DigiTask.API.Controllers
                     "Sub task updated successfully"));
         }
 
-        [HttpPatch("{id}/status")]
-        [Permission("Edit Task")]
-
-        public async Task<ActionResult<ApiResponse<bool>>> UpdateStatus(
-            int id,
-            [FromBody] UpdateSubTaskStatusCommand command)
-        {
-            command.Id = id;
-
-            var result =
-                await _mediator.Send(command);
-
-            return Ok(
-                ApiResponse<bool>.SuccessResponse(
-                    result,
-                    "Sub task status updated successfully"));
-        }
         [HttpDelete("{id}")]
         [Permission("Delete Task")]
-
         public async Task<ActionResult<ApiResponse<bool>>> DeleteSubTask(int id)
         {
             var result = await _mediator.Send(
                 new DeleteSubTaskCommand
                 {
-                    Id = id
+                    Id = id,
+                    DeletedById = _currentUserService.UserId
                 });
 
             return Ok(

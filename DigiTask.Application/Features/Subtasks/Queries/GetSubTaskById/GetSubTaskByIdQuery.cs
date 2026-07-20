@@ -14,13 +14,16 @@ namespace DigiTask.Application.Features.SubTasks.Queries.GetSubTaskById
     {
         private readonly ISubTaskRepository _subTaskRepository;
         private readonly IEmployeeRepository _employeeRepository;
+        private readonly IUserDisplayService _userDisplayService;
 
         public GetSubTaskByIdQueryHandler(
             ISubTaskRepository subTaskRepository,
-            IEmployeeRepository employeeRepository)
+            IEmployeeRepository employeeRepository,
+            IUserDisplayService userDisplayService)
         {
             _subTaskRepository = subTaskRepository;
             _employeeRepository = employeeRepository;
+            _userDisplayService = userDisplayService;
         }
 
         public async Task<SubTaskDto> Handle(
@@ -33,6 +36,38 @@ namespace DigiTask.Application.Features.SubTasks.Queries.GetSubTaskById
             if (subTask is null)
                 throw new KeyNotFoundException(
                     "Sub task not found.");
+
+            var activities = new List<SubTaskActivityDto>();
+
+            foreach (var activity in subTask.Activities.OrderByDescending(x => x.CreatedAt))
+            {
+                var changedByName = await _userDisplayService.GetUserDisplayName(
+                    activity.ChangedById,
+                    activity.ChangedByRole);
+
+                string? assignedToName = null;
+
+                if (activity.AssignedTo != null)
+                {
+                    assignedToName = $"{activity.AssignedTo.FirstName} {activity.AssignedTo.LastName}";
+                }
+
+                activities.Add(new SubTaskActivityDto
+                {
+                    Id = activity.Id,
+                    ActivityType = activity.ActivityType,
+                    ChangedById = activity.ChangedById,
+                    ChangedByName = changedByName,
+
+                    AssignedToId = activity.AssignedToId,
+                    AssignedToName = assignedToName,
+
+                    OldValue = activity.OldValue,
+                    NewValue = activity.NewValue,
+                    CreatedAt = activity.CreatedAt
+                });
+            }
+
 
             var employee =
                 await _employeeRepository.GetByIdAsync(
@@ -59,12 +94,8 @@ namespace DigiTask.Application.Features.SubTasks.Queries.GetSubTaskById
                 CompletedAt = subTask.CompletedAt,
 
                 WorkedHours = subTask.WorkedHours,
+                Activities = activities,
 
-                //WorkedTime = subTask.WorkedHours.HasValue
-                //    ? TimeSpan.FromHours(
-                //        subTask.WorkedHours.Value)
-                //        .ToString(@"hh\:mm\:ss")
-                //    : null
             };
         }
     }

@@ -1,23 +1,23 @@
 ﻿using Microsoft.AspNetCore.SignalR;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Authorization;
-
 
 namespace DigiTask.Infrastructure.Hubs
+{
+    public class NotificationHub : Hub
     {
-        public class NotificationHub : Hub
+        public override async Task OnConnectedAsync()
         {
-            public override async Task OnConnectedAsync()
-            {
-                await base.OnConnectedAsync();
-            }
+            await base.OnConnectedAsync();
+        }
 
-            public async Task JoinUserGroup(string userId)
-            {
-                await Groups.AddToGroupAsync(
-                    Context.ConnectionId,
-                    userId);
-            }
+        public async Task JoinUserGroup(
+            string role,
+            int userId)
+        {
+            var groupName = $"{role}_{userId}";
+
+            await Groups.AddToGroupAsync(
+                Context.ConnectionId,
+                groupName);
         }
     }
-
+}

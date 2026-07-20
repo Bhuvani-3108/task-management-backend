@@ -51,7 +51,7 @@ namespace DigiTask.Infrastructure
             services.AddScoped<IAuthorizationHandler, PermissionHandler>();
 
             services.AddSingleton<IAuthorizationMiddlewareResultHandler,
-    CustomAuthorizationMiddlewareResultHandler>();
+                CustomAuthorizationMiddlewareResultHandler>();
 
             services.AddScoped<IPasswordService, PasswordService>();
 
@@ -66,7 +66,6 @@ namespace DigiTask.Infrastructure
             services.AddScoped<ICurrentUserService, CurrentUserService>();
 
             services.AddScoped<IUserDisplayService, UserDisplayService>();
-
 
             return services;
         }

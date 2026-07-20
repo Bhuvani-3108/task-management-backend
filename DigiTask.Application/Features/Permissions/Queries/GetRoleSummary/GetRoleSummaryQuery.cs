@@ -41,21 +41,18 @@ namespace DigiTask.Application.Features.Permissions.Queries.GetRoleSummary
                 new()
                 {
                     RoleName = "Admin",
-                    //RoleType = "System",
                     UserCount = 1
                 },
 
                 new()
                 {
                     RoleName = "Team Lead",
-                    //RoleType = "Custom",
                     UserCount = teamLeadCount
                 },
 
                 new()
                 {
                     RoleName = "Employee",
-                    //RoleType = "Custom",
                     UserCount = employeeCount
                 }
             };

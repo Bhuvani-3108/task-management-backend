@@ -24,11 +24,6 @@ namespace DigiTask.Infrastructure.Repositories
             return employee;
         }
 
-        //public async Task<List<EmployeeEntity>> GetAllAsync()
-        //{
-        //    return await _context.Employees.ToListAsync();
-        //}
-
         public async Task<EmployeeEntity?> GetByEmailAsync(string email)
         {
             return await _context.Employees
@@ -59,8 +54,6 @@ namespace DigiTask.Infrastructure.Repositories
                 .CountAsync(x => x.Role == role);
         }
 
-
-
         public async Task<(IEnumerable<EmployeeEntity> Items, int TotalCount)> GetAllAsync(
            string? search,
            DepartmentType? department,
@@ -68,7 +61,6 @@ namespace DigiTask.Infrastructure.Repositories
            int page,
            int pageSize)
         {
-            //var query = _context.Employees.AsQueryable();
             var query = _context.Employees.AsQueryable();
 
             if (department.HasValue)
@@ -106,5 +98,20 @@ namespace DigiTask.Infrastructure.Repositories
             return await _context.Employees
                 .CountAsync(x => x.IsActive);
         }
+
+        public async Task<List<EmployeeEntity>> GetByDepartmentAsync(
+    DepartmentType department)
+        {
+            return await _context.Employees
+                .Where(x => x.Department == department && x.IsActive)
+                .OrderBy(x => x.FirstName)
+                .ToListAsync();
+        }
+
+
+
+
+
+
     }
 }

@@ -20,21 +20,24 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTaskStatus
         private readonly ITaskRepository _taskRepository;
         private readonly IDateTimeProvider _dateTimeProvider;
         private readonly INotificationService _notificationService;
-        private readonly IHttpContextAccessor _httpContextAccessor;
-        private readonly IEmployeeRepository _employeeRepository;
+   
+        private readonly ICurrentUserService _currentUserService;
+        private readonly IUserDisplayService _userDisplayService;
 
         public UpdateTaskStatusCommandHandler(
       ITaskRepository taskRepository,
       IDateTimeProvider dateTimeProvider,
       INotificationService notificationService,
-      IHttpContextAccessor httpContextAccessor,
-      IEmployeeRepository employeeRepository)
+      ICurrentUserService currentUserService,
+      IUserDisplayService userDisplayService)
+      
         {
             _taskRepository = taskRepository;
             _dateTimeProvider = dateTimeProvider;
             _notificationService = notificationService;
-            _httpContextAccessor = httpContextAccessor;
-            _employeeRepository = employeeRepository;
+            _currentUserService = currentUserService;
+            _userDisplayService = userDisplayService;
+         
         }
 
         public async Task<bool> Handle(
@@ -42,21 +45,13 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTaskStatus
             CancellationToken cancellationToken)
         {
             var task = await _taskRepository.GetByIdAsync(request.TaskId);
-            var employeeIdClaim = _httpContextAccessor
-    .HttpContext?
-    .User?
-    .FindFirst("EmployeeId")?.Value;
 
-            if (string.IsNullOrEmpty(employeeIdClaim))
-                throw new UnauthorizedAccessException();
+            var currentEmployeeId = _currentUserService.UserId;
 
-            var currentEmployeeId = int.Parse(employeeIdClaim);
-
-            var updatedBy =
-                await _employeeRepository.GetByIdAsync(currentEmployeeId);
-
-            if (updatedBy == null)
-                throw new KeyNotFoundException("Employee not found.");
+            var updatedByName =
+                await _userDisplayService.GetUserDisplayName(
+                    _currentUserService.UserId,
+                    _currentUserService.Role);
 
 
             if (task is null)
@@ -83,24 +78,40 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTaskStatus
             }
 
             task.Status = request.Status;
+
             if (oldStatus != request.Status)
             {
-                int notifyEmployeeId;
+                task.Activities.Add(new TaskActivityEntity
+                {
+                    ActivityType = TaskActivityType.StatusChanged,
+                    ChangedById = _currentUserService.UserId,
+                    ChangedByRole = _currentUserService.Role,
+                    OldValue = oldStatus.ToString(),
+                    NewValue = request.Status.ToString(),
+                    CreatedAt = _dateTimeProvider.Now
+                });
+
+                int notifyUserId;
+                RoleType notifyRole;
 
                 if (currentEmployeeId == task.AssignedToId)
                 {
-                    // Employee updated -> notify TL
-                    notifyEmployeeId = task.AssignedById;
+                    notifyUserId = task.AssignedById;
+                    notifyRole = task.AssignedByRole;
                 }
                 else
                 {
-                    // TL updated -> notify Employee
-                    notifyEmployeeId = task.AssignedToId;
+                    notifyUserId = task.AssignedToId;
+                    notifyRole = RoleType.Employee;
                 }
 
                 await _notificationService.SendNotificationAsync(
-                    notifyEmployeeId,
-                    $"Task '{task.TaskName}' status changed to {request.Status} by {updatedBy.FirstName}");
+                   notifyUserId,
+                   notifyRole,
+                   "Task Status Changed",
+                   $"Task '{task.TaskName}' status changed to {request.Status} by {updatedByName}.",
+                   NotificationType.TaskStatusChanged,
+                   task.Id);
             }
 
             await _taskRepository.UpdateAsync(task);

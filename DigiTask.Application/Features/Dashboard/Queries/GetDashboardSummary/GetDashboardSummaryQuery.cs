@@ -39,10 +39,6 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetDashboardSummary
             var completedTasks =
                 await _taskRepository.GetCompletedTasksCountAsync();
 
-            //var pendingTasks =
-            //    await _taskRepository.GetPendingTasksCountAsync();
-            //        var highPriorityTasks =
-            //await _taskRepository.GetHighPriorityTasksCountAsync();
 
             var highPriorityOverdueTasks =
             await _taskRepository.GetHighPriorityOverdueTasksCountAsync();
@@ -59,8 +55,6 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetDashboardSummary
                 TotalTasks = totalTasks,
                 ActiveTasks = activeTasks,
                 CompletedTasks = completedTasks,
-                //PendingTasks = pendingTasks,
-                //HighPriorityTasks= highPriorityTasks,
                 HighPriorityOverdueTasks = highPriorityOverdueTasks,
                 OverdueTasks = overdueTasks,
                 CompletionPercentage = totalTasks == 0
