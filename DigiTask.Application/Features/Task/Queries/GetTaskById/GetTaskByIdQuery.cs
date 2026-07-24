@@ -67,6 +67,56 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTaskById
             }
 
 
+            var subTasks = new List<SubTaskDto>();
+
+            foreach (var st in task.SubTasks)
+            {
+                var subTaskActivities = new List<SubTaskActivityDto>();
+
+                foreach (var a in st.Activities.OrderByDescending(x => x.CreatedAt))
+                {
+                    var changedByName = await _userDisplayService.GetUserDisplayName(
+                        a.ChangedById,
+                        a.ChangedByRole);
+
+                    subTaskActivities.Add(new SubTaskActivityDto
+                    {
+                        Id = a.Id,
+                        ActivityType = a.ActivityType,
+                        ChangedById = a.ChangedById,
+                        ChangedByName = changedByName,
+                        AssignedToId = a.AssignedToId,
+                        AssignedToName = a.AssignedTo != null
+                            ? $"{a.AssignedTo.FirstName} {a.AssignedTo.LastName}"
+                            : null,
+                        OldValue = a.OldValue,
+                        NewValue = a.NewValue,
+                        CreatedAt = a.CreatedAt
+                    });
+                }
+
+                subTasks.Add(new SubTaskDto
+                {
+                    Id = st.Id,
+                    TaskId = st.TaskId,
+                    SubTaskName = st.SubTaskName,
+                    AssignedToId = st.AssignedToId,
+                    AssignedToName = st.AssignedTo != null
+                        ? $"{st.AssignedTo.FirstName} {st.AssignedTo.LastName}"
+                        : string.Empty,
+                    Deadline = st.Deadline,
+                    Priority = st.Priority,
+                    Description = st.Description,
+                    Status = st.Status,
+                    CreatedAt = st.CreatedAt,
+                    StartedAt = st.StartedAt,
+                    CompletedAt = st.CompletedAt,
+                    WorkedTime = st.StartedAt.HasValue && st.CompletedAt.HasValue
+                        ? (st.CompletedAt.Value - st.StartedAt.Value).ToString(@"hh\:mm\:ss")
+                        : null,
+                    Activities = subTaskActivities
+                });
+            }
 
             return new TaskDto
             {
@@ -109,53 +159,7 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTaskById
                         FilePath = x.FilePath
                     })
                           .ToList(),
-
-                SubTasks = task.SubTasks
-                    .Select(st => new SubTaskDto
-                    {
-                        Id = st.Id,
-                        TaskId = st.TaskId,
-                        SubTaskName = st.SubTaskName,
-                        AssignedToId = st.AssignedToId,
-                        AssignedToName = st.AssignedTo != null
-                            ? $"{st.AssignedTo.FirstName} {st.AssignedTo.LastName}"
-                            : string.Empty,
-                        Deadline = st.Deadline,
-                        Priority = st.Priority,
-                        Description = st.Description,
-                        Status = st.Status,
-                        CreatedAt = st.CreatedAt,
-                        StartedAt = st.StartedAt,
-                        CompletedAt = st.CompletedAt,
-                        WorkedTime =
-                            st.StartedAt.HasValue &&
-                            st.CompletedAt.HasValue
-                                ? (st.CompletedAt.Value - st.StartedAt.Value)
-                                    .ToString(@"hh\:mm\:ss")
-                                : null,
-
-                Activities = st.Activities
-                    .OrderByDescending(a => a.CreatedAt)
-                    .Select(a => new SubTaskActivityDto
-                    {
-                        Id = a.Id,
-                        ActivityType = a.ActivityType,
-                        ChangedById = a.ChangedById,
-                        ChangedByName = a.ChangedBy != null
-                            ? $"{a.ChangedBy.FirstName} {a.ChangedBy.LastName}"
-                            : string.Empty,
-                        AssignedToId = a.AssignedToId,
-                        AssignedToName = a.AssignedTo != null
-                            ? $"{a.AssignedTo.FirstName} {a.AssignedTo.LastName}"
-                            : null,
-                        OldValue = a.OldValue,
-                        NewValue = a.NewValue,
-                        CreatedAt = a.CreatedAt
-                    })
-                    .ToList()
-                    })
-                    .ToList(),
-
+                SubTasks = subTasks,
                 Activities = activities
             };
         }

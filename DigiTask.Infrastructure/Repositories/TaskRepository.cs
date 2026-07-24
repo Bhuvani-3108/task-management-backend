@@ -165,8 +165,8 @@ namespace DigiTask.Infrastructure.Repositories
         {
             var today = DateTime.UtcNow;
             var query = _context.Tasks
-    .Where(x => !x.IsDeleted)
-    .AsQueryable();
+            .Where(x => !x.IsDeleted)
+            .AsQueryable();
 
             if (department.HasValue)
             {
@@ -235,24 +235,23 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
             return await query
                             .OrderByDescending(x => x.CreatedAt)
                 .Take(count)
-                .Select(x => new RecentTaskDto
-                {
-                    TaskId = x.Id,
-                    TaskName = x.TaskName,
+               .Select(x => new RecentTaskDto
+               {
+                   TaskId = x.Id,
+                   TaskName = x.TaskName,
 
-                    AssignedTo =
-                        x.AssignedTo.FirstName + " " +
-                        x.AssignedTo.LastName,
+                   AssignedTo =
+                    x.AssignedTo.FirstName + " " +
+                    x.AssignedTo.LastName,
 
-                    AssignedBy =
-                        x.AssignedBy.FirstName + " " +
-                        x.AssignedBy.LastName,
+                   AssignedById = x.AssignedById,
+                   AssignedByRole = x.AssignedByRole,
 
-                    Deadline = x.Deadline,
-                    Priority = x.Priority,
-                    Status = x.Status,
-                    CreatedAt = x.CreatedAt
-                })
+                   Deadline = x.Deadline,
+                   Priority = x.Priority,
+                   Status = x.Status,
+                   CreatedAt = x.CreatedAt
+               })
                 .ToListAsync();
         }
 
@@ -277,7 +276,8 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
                     1)
             };
 
-            var employeesQuery = _context.Employees.AsQueryable();
+            var employeesQuery = _context.Employees
+                .Where(x => x.IsActive);    
 
             if (department.HasValue)
                 employeesQuery = employeesQuery.Where(x => x.Department == department);
@@ -285,6 +285,7 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
             var employees = await employeesQuery.ToListAsync();
 
             var tasks = await _context.Tasks
+                .Include(t => t.TaskAssignees)
                 .Where(x => !x.IsDeleted && x.CreatedAt >= fromDate)
                 .ToListAsync();
 
@@ -292,7 +293,12 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
 
             foreach (var emp in employees)
             {
-                var empTasks = tasks.Where(t => t.AssignedToId == emp.Id).ToList();
+                var empTasks = tasks
+                    .Where(t => t.TaskAssignees.Any(a => a.EmployeeId == emp.Id))
+                    .ToList();
+
+                var activeTaskCount = empTasks.Count(t =>
+                    t.Status != TaskStatusType.Completed);
 
                 result.Add(new EmployeePerformanceDto
                 {
@@ -308,28 +314,12 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
                         t.Deadline < today &&
                         t.Status != TaskStatusType.Completed),
 
-                    UnassignedTasks = 0
-                });
-            }
-
-            var unassigned = tasks.Where(t => t.AssignedToId == 0 || t.AssignedToId == null);
-
-            if (unassigned.Any())
-            {
-                result.Add(new EmployeePerformanceDto
-                {
-                    EmployeeId = null,
-                    EmployeeName = "Unassigned Tasks",
-                    AssignedTasks = 0,
-                    CompletedTasks = 0,
-                    OverdueTasks = unassigned.Count(t => t.Deadline < today),
-                    UnassignedTasks = unassigned.Count()
+                    IsAvailable = activeTaskCount == 0
                 });
             }
 
             return result;
         }
-
         public async Task<TaskEntity?> GetByIdWithAssigneesAsync(int id)
         {
             return await _context.Tasks

@@ -254,7 +254,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                                 assignee.EmployeeId,
                                 RoleType.Employee,
                                 "Task Status Changed",
-                                $"Task '{task.TaskName}' status changed to {task.Status} by {updatedByName}.",
+                                    $"Task '{task.TaskName}' status changed from {oldStatus} to {task.Status} by {updatedByName}.",
                                 NotificationType.TaskStatusChanged,
                                 task.Id);
                         }
@@ -266,7 +266,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                             task.AssignedById,
                             task.AssignedByRole,
                             "Task Status Changed",
-                            $"Task '{task.TaskName}' status changed to {task.Status} by {updatedByName}.",
+                             $"Task '{task.TaskName}' status changed from {oldStatus} to {task.Status} by {updatedByName}.",
                             NotificationType.TaskStatusChanged,
                             task.Id);
                     }

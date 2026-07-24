@@ -11,6 +11,9 @@ namespace DigiTask.Application.DTOs
         public string AssignedTo { get; set; } = string.Empty;
 
         public string AssignedBy { get; set; } = string.Empty;
+        public int AssignedById { get; set; }
+
+        public RoleType AssignedByRole { get; set; }
 
         public DateTime Deadline { get; set; }
 

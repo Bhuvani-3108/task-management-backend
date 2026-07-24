@@ -17,7 +17,7 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
         public string LastName { get; set; } = string.Empty;
         public DesignationType Designation { get; set; }
         public DepartmentType Department { get; set; }
-        public GenderType Gender { get; set; }
+        public GenderType? Gender { get; set; }
         public RoleType Role { get; set; }
         public string PhoneNumber { get; set; } = string.Empty;
         public IFormFile? ProfileImage { get; set; }

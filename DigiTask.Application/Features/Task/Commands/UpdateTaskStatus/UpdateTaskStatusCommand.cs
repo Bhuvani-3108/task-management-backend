@@ -109,7 +109,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTaskStatus
                    notifyUserId,
                    notifyRole,
                    "Task Status Changed",
-                   $"Task '{task.TaskName}' status changed to {request.Status} by {updatedByName}.",
+                   $"Task '{task.TaskName}' status changed from {oldStatus} to {task.Status} by {updatedByName}.",
                    NotificationType.TaskStatusChanged,
                    task.Id);
             }
