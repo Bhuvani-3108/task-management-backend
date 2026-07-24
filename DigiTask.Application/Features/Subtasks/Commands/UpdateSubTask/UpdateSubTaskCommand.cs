@@ -265,7 +265,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                       notifyEmployeeId,
                       notifyRole,
                       "Sub Task Status Changed",
-                      $"Sub Task '{subTask.SubTaskName}' status changed to {subTask.Status} by {updatedByName}.",
+                     $"Sub Task '{subTask.SubTaskName}' status changed from {oldStatus} to {request.Status.Value} by {updatedByName}.",
                       NotificationType.SubTaskStatusChanged,
                       subTask.Id);
             }

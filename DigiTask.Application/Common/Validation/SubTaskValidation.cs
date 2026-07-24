@@ -25,7 +25,6 @@ namespace DigiTask.Application.Common.Validation
                 dateTimeProvider);
         }
 
-      
         public static void Validate(
             UpdateSubTaskCommand request,
             SubTaskEntity subTask,
@@ -42,10 +41,8 @@ namespace DigiTask.Application.Common.Validation
                 ValidateAssignedEmployee(
                     request.AssignedToId.Value);
             }
-
         }
 
-    
         private static void ValidateSubTaskExists(
             SubTaskEntity? subTask)
         {
@@ -59,7 +56,6 @@ namespace DigiTask.Application.Common.Validation
             }
         }
 
-      
         private static void ValidateSubTask(
             string? subTaskName,
             string? description)
@@ -71,10 +67,8 @@ namespace DigiTask.Application.Common.Validation
                     "Sub Task Name is required.");
             }
 
-        
         }
 
-      
         private static void ValidateAssignedEmployee(
             int assignedToId)
         {

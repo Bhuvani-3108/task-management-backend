@@ -118,12 +118,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
 
             var createdTask = await _taskRepository.CreateAsync(task);
 
-            //createdTask.Activities.Add(new TaskActivityEntity
-            //{
-            //    ActivityType = TaskActivityType.TaskCreated,
-            //    ChangedById = request.AssignedById,
-            //    CreatedAt = _dateTimeProvider.Now
-            //});
+       
             createdTask.Activities.Add(new TaskActivityEntity
             {
                 ActivityType = TaskActivityType.TaskCreated,

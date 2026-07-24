@@ -19,7 +19,7 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetPerformance
         public PerformanceFilterType FilterType { get; set; }
             = PerformanceFilterType.Monthly;
     }
-
+        
     public class GetEmployeePerformanceQueryHandler
         : IRequestHandler<GetEmployeePerformanceQuery, List<EmployeePerformanceDto>>
     {

@@ -67,7 +67,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
 
             if (task is null)
                 throw new KeyNotFoundException("Task not found.");
-
+            
             var employee =
                 await _employeeRepository.GetByIdAsync(request.AssignedToId);
 

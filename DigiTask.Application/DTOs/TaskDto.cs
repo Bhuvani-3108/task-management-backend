@@ -12,11 +12,8 @@ namespace DigiTask.Application.DTOs
 
         public DepartmentType Department { get; set; }
 
-        //public int AssignedToId { get; set; }
         public List<int> AssignedToIds { get; set; } = new();
 
-
-        //public string AssignedToName { get; set; } = string.Empty;
         public List<string> AssignedToNames { get; set; } = new();
 
         public int AssignedById { get; set; }
@@ -39,8 +36,6 @@ namespace DigiTask.Application.DTOs
 
         [JsonIgnore]
         public double? WorkedHours { get; set; }
-        //public string? WorkedHours { get; set; }
-
         public string? WorkedTime { get; set; }
 
         public List<TaskAttachmentDto> Attachments { get; set; }
@@ -57,7 +52,6 @@ namespace DigiTask.Application.DTOs
 
         public DepartmentType Department { get; set; }
 
-        //public int AssignedToId { get; set; }
         public List<int> AssignedToIds { get; set; } = new();
 
         public DateTime Deadline { get; set; }

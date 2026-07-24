@@ -12,6 +12,6 @@
 
         public int OverdueTasks { get; set; }
 
-        public int UnassignedTasks { get; set; }
+        public bool IsAvailable { get; set; }
     }
 }

@@ -19,7 +19,7 @@ namespace DigiTask.Core.Entities
 
         public RoleType Role { get; set; }
 
-        public GenderType Gender { get; set; }
+        public GenderType? Gender { get; set; }
 
         public string PasswordHash { get; set; } = string.Empty;
 

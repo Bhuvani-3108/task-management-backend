@@ -20,7 +20,7 @@ namespace DigiTask.Application.DTOs
 
         public RoleType Role { get; set; }
 
-        public GenderType Gender { get; set; }
+        public GenderType? Gender { get; set; }
         public DateTime CreatedAt { get; set; }
 
         public string? ProfileImageUrl { get; set; }
@@ -46,6 +46,7 @@ namespace DigiTask.Application.DTOs
         public DepartmentType Department { get; set; }
         public DateTime CreatedAt { get; set; }
 
+        public bool IsAvailable { get; set; }
 
         public RoleType Role { get; set; }
        
@@ -61,7 +62,7 @@ namespace DigiTask.Application.DTOs
 
         public DepartmentType Department { get; set; }
 
-        public GenderType Gender { get; set; }
+        public GenderType? Gender { get; set; }
 
         public RoleType Role { get; set; }
         public DateTime UpdatedAt { get; set; }

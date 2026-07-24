@@ -20,22 +20,43 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetRecentTasks
     {
         private readonly ITaskRepository _taskRepository;
         private readonly IEmployeeRepository _employeeRepository;
+        private readonly IUserDisplayService _userDisplayService;
 
 
         public GetRecentTasksQueryHandler(
             IEmployeeRepository employeeRepository,
-            ITaskRepository taskRepository)
+            ITaskRepository taskRepository,
+            IUserDisplayService userDisplayService)
         {
             _taskRepository = taskRepository;
             _employeeRepository = employeeRepository;
+            _userDisplayService = userDisplayService; 
         }
 
+        //public async Task<List<RecentTaskDto>> Handle(
+        //    GetRecentTasksQuery request,
+        //    CancellationToken cancellationToken)
+        //{
+        //    return await _taskRepository
+        //        .GetRecentTasksAsync(request.Count, null);
+        //}
+
+
         public async Task<List<RecentTaskDto>> Handle(
-            GetRecentTasksQuery request,
-            CancellationToken cancellationToken)
+    GetRecentTasksQuery request,
+    CancellationToken cancellationToken)
         {
-            return await _taskRepository
+            var recentTasks = await _taskRepository
                 .GetRecentTasksAsync(request.Count, null);
+
+            foreach (var task in recentTasks)
+            {
+                task.AssignedBy = await _userDisplayService.GetUserDisplayName(
+                    task.AssignedById,
+                    task.AssignedByRole);
+            }
+
+            return recentTasks;
         }
     }
 }
