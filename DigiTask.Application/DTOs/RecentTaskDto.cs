@@ -8,7 +8,7 @@ namespace DigiTask.Application.DTOs
 
         public string TaskName { get; set; } = string.Empty;
 
-        public string AssignedTo { get; set; } = string.Empty;
+        public List<string> AssignedTo { get; set; } = new();
 
         public string AssignedBy { get; set; } = string.Empty;
         public int AssignedById { get; set; }
