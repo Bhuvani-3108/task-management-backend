@@ -46,6 +46,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
         private readonly IFileService _fileService;
         private readonly INotificationService _notificationService;
         private readonly IUserDisplayService _userDisplayService;
+        private readonly ICurrentUserService _currentUserService;
 
         public UpdateTaskCommandHandler(
             ITaskRepository taskRepository,
@@ -53,7 +54,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
             IDateTimeProvider dateTimeProvider,
             INotificationService notificationService,
             IUserDisplayService userDisplayService,
-            IFileService fileService)
+            IFileService fileService,
+            ICurrentUserService currentUserService)
         {
             _taskRepository = taskRepository;
             _employeeRepository = employeeRepository;
@@ -61,6 +63,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
             _fileService = fileService;
             _notificationService = notificationService;
             _userDisplayService = userDisplayService;
+            _currentUserService = currentUserService;
 
         }
         public async Task<TaskDto> Handle(
@@ -73,6 +76,12 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                 request,
                 task,
                 _dateTimeProvider);
+
+            TaskValidation.ValidateEditPermission(
+                task,
+                _currentUserService.UserId,
+                _currentUserService.Role);
+
 
             TaskValidation.ValidateImages(request.Images);
 
