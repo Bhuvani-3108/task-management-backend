@@ -9,7 +9,6 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetRecentTasks
         : IRequest<List<RecentTaskDto>>
     {
         public int EmployeeId { get; set; }
-
         public RoleType Role { get; set; }
         public int Count { get; set; } = 10;
 
@@ -32,9 +31,6 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetRecentTasks
             _employeeRepository = employeeRepository;
             _userDisplayService = userDisplayService; 
         }
-
-    
-
 
         public async Task<List<RecentTaskDto>> Handle(
     GetRecentTasksQuery request,

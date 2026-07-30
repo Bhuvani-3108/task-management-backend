@@ -123,8 +123,6 @@ namespace DigiTask.Application.Common.Validation
             }
         }
 
- 
-
         private static void ValidateBusinessRule(
             DepartmentType department,
             DesignationType designation)

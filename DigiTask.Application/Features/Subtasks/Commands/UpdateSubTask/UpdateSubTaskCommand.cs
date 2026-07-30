@@ -43,6 +43,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
         private readonly ITaskRepository _taskRepository;
         private readonly IUserDisplayService _userDisplayService;
         private readonly IEmailService _emailService;
+        private readonly ICurrentUserService _currentUserService;
 
         public UpdateSubTaskCommandHandler(
             ISubTaskRepository subTaskRepository,
@@ -51,7 +52,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             IDateTimeProvider dateTimeProvider,
             INotificationService notificationService,
             IUserDisplayService userDisplayService,
-            IEmailService emailService)
+            IEmailService emailService,
+            ICurrentUserService currentUserService)
         {
             _subTaskRepository = subTaskRepository;
             _employeeRepository = employeeRepository;
@@ -60,6 +62,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             _notificationService = notificationService;
             _userDisplayService = userDisplayService;
             _emailService = emailService;
+            _currentUserService = currentUserService;
         }
 
         public async Task<SubTaskDto> Handle(
@@ -69,8 +72,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             var subTask =
                 await _subTaskRepository.GetByIdAsync(request.Id);
 
-      
-
+            var task =
+           await _taskRepository.GetByIdAsync(subTask.TaskId);
 
             SubTaskValidation.Validate(
                 request,
@@ -80,10 +83,13 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
 
           
 
-            var task =
-        await _taskRepository.GetByIdAsync(subTask.TaskId);
+            SubTaskValidation.ValidateEditPermission(
+                subTask,
+                task,
+                _currentUserService.UserId,
+                _currentUserService.Role);
 
-
+           
 
             if (task == null)
                 throw new KeyNotFoundException("Task not found.");

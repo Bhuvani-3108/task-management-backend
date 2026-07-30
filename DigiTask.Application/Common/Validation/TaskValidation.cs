@@ -10,7 +10,7 @@ namespace DigiTask.Application.Common.Validation
 {
     public static class TaskValidation
     {
-    
+
         public static void Validate(
             CreateTaskCommand request,
             IDateTimeProvider dateTimeProvider)
@@ -22,9 +22,6 @@ namespace DigiTask.Application.Common.Validation
             ValidateDeadline(request.Deadline, dateTimeProvider);
         }
 
-
-
-       
         public static void Validate(
             UpdateTaskCommand request,
             TaskEntity task,
@@ -39,7 +36,6 @@ namespace DigiTask.Application.Common.Validation
 
         }
 
-        
         private static void ValidateTaskExists(TaskEntity? task)
         {
             if (task == null)
@@ -62,7 +58,6 @@ namespace DigiTask.Application.Common.Validation
                     "Task Name is required.");
             }
 
-
         }
 
         private static void ValidateAssignedEmployees(
@@ -80,8 +75,6 @@ namespace DigiTask.Application.Common.Validation
                     "Invalid employee selected.");
             }
         }
-
-
 
         private static void ValidateDeadline(
        DateTime deadline,
@@ -121,5 +114,40 @@ namespace DigiTask.Application.Common.Validation
                         "Image size must be less than 2 MB.");
             }
         }
+        public static void ValidateEditPermission(
+           TaskEntity task,
+           int currentUserId,
+           RoleType currentUserRole)
+
+
+        {
+
+            // SuperAdmin can edit any task
+            if (currentUserRole == RoleType.SuperAdmin)
+            {
+                return;
+            }
+
+            // Task creator can edit
+            if (task.AssignedById == currentUserId &&
+                task.AssignedByRole == currentUserRole)
+            {
+                return;
+            }
+
+            // Any assigned employee can edit
+            if (task.TaskAssignees.Any(x => x.EmployeeId == currentUserId))
+            {
+                return;
+            }
+
+            throw new UnauthorizedAccessException(
+                "You are not authorized to edit this task.");
+        }
+
+
+
     }
+
+
 }

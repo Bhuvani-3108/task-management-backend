@@ -47,6 +47,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
         private readonly INotificationService _notificationService;
         private readonly IUserDisplayService _userDisplayService;
         private readonly IEmailService _emailService;
+        private readonly ICurrentUserService _currentUserService;
 
         public UpdateTaskCommandHandler(
             ITaskRepository taskRepository,
@@ -65,6 +66,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
             _notificationService = notificationService;
             _userDisplayService = userDisplayService;
             _emailService = emailService;
+            _currentUserService = currentUserService;
 
         }
         public async Task<TaskDto> Handle(
@@ -78,6 +80,10 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                 task,
                 _dateTimeProvider);
 
+            TaskValidation.ValidateEditPermission(
+                task,
+                _currentUserService.UserId,
+                _currentUserService.Role);
 
 
             TaskValidation.ValidateImages(request.Images);

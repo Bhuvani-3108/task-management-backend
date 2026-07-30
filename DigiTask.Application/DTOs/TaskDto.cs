@@ -1,4 +1,5 @@
 ﻿
+
 using DigiTask.Core.Enum;
 using System.Text.Json.Serialization;
 
