@@ -42,6 +42,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
         private readonly INotificationService _notificationService;
         private readonly ITaskRepository _taskRepository;
         private readonly IUserDisplayService _userDisplayService;
+        private readonly ICurrentUserService _currentUserService;
+        private readonly IEmailService _emailService;
 
         public UpdateSubTaskCommandHandler(
             ISubTaskRepository subTaskRepository,
@@ -49,7 +51,9 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             ITaskRepository taskRepository,
             IDateTimeProvider dateTimeProvider,
             INotificationService notificationService,
-            IUserDisplayService userDisplayService)
+            IUserDisplayService userDisplayService,
+             ICurrentUserService currentUserService,
+            IEmailService emailService)
         {
             _subTaskRepository = subTaskRepository;
             _employeeRepository = employeeRepository;
@@ -57,6 +61,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             _taskRepository = taskRepository;
             _notificationService = notificationService;
             _userDisplayService = userDisplayService;
+            _emailService = emailService;
+            _currentUserService = currentUserService;
         }
 
         public async Task<SubTaskDto> Handle(
@@ -70,9 +76,16 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                 request,
                 subTask,
                 _dateTimeProvider);
-
+            
             var task =
-            await _taskRepository.GetByIdAsync(subTask.TaskId);
+               await _taskRepository.GetByIdAsync(subTask.TaskId);
+
+            SubTaskValidation.ValidateEditPermission(
+               subTask,
+               task,
+               _currentUserService.UserId,
+               _currentUserService.Role);
+
 
             if (task == null)
                 throw new KeyNotFoundException("Task not found.");
@@ -246,28 +259,48 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                         NewValue = request.Status.Value.ToString(),
                         CreatedAt = _dateTimeProvider.Now
                     });
-
                 int notifyEmployeeId;
                 RoleType notifyRole;
 
                 if (currentUserId == subTask.AssignedToId)
                 {
+                    // Employee updated -> notify Admin
                     notifyEmployeeId = subTask.AssignedById;
                     notifyRole = subTask.AssignedByRole;
                 }
                 else
                 {
+                    // Admin updated -> notify Employee
                     notifyEmployeeId = subTask.AssignedToId;
                     notifyRole = RoleType.Employee;
                 }
 
                 await _notificationService.SendNotificationAsync(
-                      notifyEmployeeId,
-                      notifyRole,
-                      "Sub Task Status Changed",
-                     $"Sub Task '{subTask.SubTaskName}' status changed from {oldStatus} to {request.Status.Value} by {updatedByName}.",
-                      NotificationType.SubTaskStatusChanged,
-                      subTask.Id);
+                    notifyEmployeeId,
+                    notifyRole,
+                    "Sub Task Status Changed",
+                    $"Sub Task '{subTask.SubTaskName}' status changed from {oldStatus} to {request.Status.Value} by {updatedByName}.",
+                    NotificationType.SubTaskStatusChanged,
+                    subTask.Id);
+
+                var receiverEmail = await _userDisplayService.GetUserEmail(
+                    notifyEmployeeId,
+                    notifyRole);
+
+                if (!string.IsNullOrEmpty(receiverEmail))
+                {
+                    var taskUrl = $"http://localhost:5173/dashboard?taskId={task.Id}";
+
+                    await _emailService.SendStatusUpdatedEmailAsync(
+                        receiverEmail,
+                        updatedByName,
+                        subTask.SubTaskName,
+                        oldStatus.ToString(),
+                        request.Status.Value.ToString(),
+                        taskUrl,
+                        "updated the subtask status.");
+                }
+
             }
             
 

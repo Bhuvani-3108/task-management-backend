@@ -1,5 +1,6 @@
 using DigiTask.Api.Middleware;
 using DigiTask.Application;
+using DigiTask.Application.Common.Responses;
 using DigiTask.Application.Interfaces;
 using DigiTask.Infrastructure;
 using DigiTask.Infrastructure.Authorization;
@@ -8,9 +9,9 @@ using DigiTask.Infrastructure.SeedData;
 using DigiTask.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using Microsoft.Extensions.FileProviders;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,7 +28,7 @@ builder.Services.AddSwaggerGen(c =>
         Version = "v1"
     });
 
-    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme 
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Description = "Enter JWT Token. Example: Bearer eyJhbGciOiJIUzI1Ni...",
         Name = "Authorization",
@@ -89,6 +90,28 @@ builder.Services
                 // Expire exactly at the configured time
                 ClockSkew = TimeSpan.Zero
             };
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.ContentType = "application/json";
+
+                var response = new ApiResponse<string>
+                {
+                    Success = false,
+                    Message = "Unauthorized. Please login again.",
+                    Status = StatusCodes.Status401Unauthorized,
+                    Data = null
+                };
+
+                await context.Response.WriteAsJsonAsync(response);
+            }
+        };
+
+
     });
 
 builder.Services.AddAuthorization();

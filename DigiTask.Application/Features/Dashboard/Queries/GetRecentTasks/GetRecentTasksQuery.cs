@@ -33,13 +33,7 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetRecentTasks
             _userDisplayService = userDisplayService; 
         }
 
-        //public async Task<List<RecentTaskDto>> Handle(
-        //    GetRecentTasksQuery request,
-        //    CancellationToken cancellationToken)
-        //{
-        //    return await _taskRepository
-        //        .GetRecentTasksAsync(request.Count, null);
-        //}
+    
 
 
         public async Task<List<RecentTaskDto>> Handle(

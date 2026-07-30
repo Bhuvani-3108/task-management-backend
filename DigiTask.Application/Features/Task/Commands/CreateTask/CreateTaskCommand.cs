@@ -40,6 +40,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
         private readonly IFileService _fileService;
         private readonly INotificationService _notificationService;
         private readonly IUserDisplayService _userDisplayService;
+        private readonly IEmailService _emailService;
+
 
         public CreateTaskCommandHandler(
             ITaskRepository taskRepository,
@@ -47,7 +49,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
             IDateTimeProvider dateTimeProvider,
             IFileService fileService,
             IUserDisplayService userDisplayService,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            IEmailService emailService)
 
         {
             _taskRepository = taskRepository;
@@ -55,13 +58,14 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
             _dateTimeProvider = dateTimeProvider;
             _fileService = fileService;
             _notificationService = notificationService;
-            _userDisplayService = userDisplayService; 
+            _userDisplayService = userDisplayService;
+            _emailService = emailService;
 
 
         }
         public async Task<TaskDto> Handle(
-    CreateTaskCommand request,
-    CancellationToken cancellationToken)
+            CreateTaskCommand request,
+            CancellationToken cancellationToken)
         {
             TaskValidation.Validate(request, _dateTimeProvider);
             TaskValidation.ValidateImages(request.Images);
@@ -115,10 +119,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
                 }
             }
 
-
             var createdTask = await _taskRepository.CreateAsync(task);
 
-       
             createdTask.Activities.Add(new TaskActivityEntity
             {
                 ActivityType = TaskActivityType.TaskCreated,
@@ -163,6 +165,25 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
                      $"New task '{createdTask.TaskName}' assigned by {assignedByName}.",
                      NotificationType.TaskAssigned,
                      createdTask.Id);
+
+
+                var employee = await _employeeRepository.GetByIdAsync(employeeId);
+
+                if (employee != null)
+                {
+                    var taskUrl = $"http://localhost:5173/dashboard?taskId={createdTask.Id}";
+
+
+                    await _emailService.SendTaskAssignedEmailAsync(
+                        employee.Email,
+                        assignedByName,
+                        createdTask.TaskName,
+                        createdTask.Priority.ToString(),
+                        createdTask.Deadline,
+                        taskUrl,
+                        "assigned a task to you.");
+                }
+
             }
 
             return new TaskDto
@@ -193,7 +214,6 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
                         FilePath = x.FilePath
                     })
                     .ToList(),
-                //WorkedHours = createdTask.WorkedHours
             };
         }
     }

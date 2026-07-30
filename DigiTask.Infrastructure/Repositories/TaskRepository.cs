@@ -222,7 +222,8 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
     DepartmentType? department)        {
             
             var query = _context.Tasks
-                .Include(x => x.AssignedTo)
+                  .Include(x => x.TaskAssignees)
+                    .ThenInclude(x => x.Employee)
                 .Include(x => x.AssignedBy)
                 .Where(x => !x.IsDeleted)
                 .AsQueryable();
@@ -240,9 +241,9 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
                    TaskId = x.Id,
                    TaskName = x.TaskName,
 
-                   AssignedTo =
-                    x.AssignedTo.FirstName + " " +
-                    x.AssignedTo.LastName,
+                   AssignedTo = x.TaskAssignees
+                    .Select(a => a.Employee.FirstName + " " + a.Employee.LastName)
+                    .ToList(),
 
                    AssignedById = x.AssignedById,
                    AssignedByRole = x.AssignedByRole,

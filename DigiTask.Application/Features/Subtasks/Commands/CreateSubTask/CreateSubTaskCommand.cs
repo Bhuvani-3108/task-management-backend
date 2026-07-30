@@ -39,6 +39,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
         private readonly IDateTimeProvider _dateTimeProvider;
         private readonly INotificationService _notificationService;
         private readonly IUserDisplayService _userDisplayService;
+        private readonly IEmailService _emailService;
+
 
         public CreateSubTaskCommandHandler(
             ISubTaskRepository subTaskRepository,
@@ -46,7 +48,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
             IEmployeeRepository employeeRepository,
             IDateTimeProvider dateTimeProvider,
             INotificationService notificationService,
-            IUserDisplayService userDisplayService)
+            IUserDisplayService userDisplayService,
+            IEmailService emailService)
         {
             _subTaskRepository = subTaskRepository;
             _taskRepository = taskRepository;
@@ -54,6 +57,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
             _dateTimeProvider = dateTimeProvider;
             _notificationService = notificationService;
             _userDisplayService = userDisplayService;
+            _emailService = emailService;
         }
 
         public async Task<SubTaskDto> Handle(
@@ -147,6 +151,19 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
                 $"New sub task '{createdSubTask.SubTaskName}' assigned by {assignedByName}.",
                 NotificationType.SubTaskAssigned,
                 createdSubTask.Id);
+
+            var taskUrl =
+                $"http://localhost:5173/dashboard?taskId={createdSubTask.TaskId}";
+
+
+            await _emailService.SendTaskAssignedEmailAsync(
+                employee.Email,
+                assignedByName,
+                createdSubTask.SubTaskName,
+                createdSubTask.Priority.ToString(),
+                createdSubTask.Deadline,
+                taskUrl,
+                "assigned a Subtask to you.");
 
             return new SubTaskDto
             {
