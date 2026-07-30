@@ -10,6 +10,8 @@ using DigiTask.Infrastructure.Repositories;
 using DigiTask.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using DigiTask.Infrastructure.Authorization;
+using DigiTask.Infrastructure.Settings;
+using Microsoft.Extensions.Options;
 
 namespace DigiTask.Infrastructure
 {
@@ -66,6 +68,11 @@ namespace DigiTask.Infrastructure
             services.AddScoped<ICurrentUserService, CurrentUserService>();
 
             services.AddScoped<IUserDisplayService, UserDisplayService>();
+
+            services.Configure<EmailSettings>(
+                configuration.GetSection("EmailSettings"));
+
+            services.AddScoped<IEmailService, EmailService>();
 
             return services;
         }

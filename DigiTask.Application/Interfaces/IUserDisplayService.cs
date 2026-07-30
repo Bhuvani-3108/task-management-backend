@@ -7,5 +7,8 @@ namespace DigiTask.Application.Interfaces
         Task<string> GetUserDisplayName(
             int id,
             RoleType role);
+
+        Task<string?> GetUserEmail(int id, RoleType role);
+
     }
 }

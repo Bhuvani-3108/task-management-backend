@@ -86,9 +86,10 @@ namespace DigiTask.Infrastructure.Repositories
             var totalCount = await query.CountAsync();
 
             var items = await query
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync();
+               .OrderByDescending(x => x.CreatedAt)
+               .Skip((page - 1) * pageSize)
+               .Take(pageSize)
+               .ToListAsync();
 
             return (items, totalCount);
         }
@@ -100,7 +101,7 @@ namespace DigiTask.Infrastructure.Repositories
         }
 
         public async Task<List<EmployeeEntity>> GetByDepartmentAsync(
-    DepartmentType department)
+            DepartmentType department)
         {
             return await _context.Employees
                 .Where(x => x.Department == department && x.IsActive)

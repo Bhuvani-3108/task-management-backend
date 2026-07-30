@@ -46,6 +46,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
         private readonly IFileService _fileService;
         private readonly INotificationService _notificationService;
         private readonly IUserDisplayService _userDisplayService;
+        private readonly IEmailService _emailService;
         private readonly ICurrentUserService _currentUserService;
 
         public UpdateTaskCommandHandler(
@@ -55,7 +56,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
             INotificationService notificationService,
             IUserDisplayService userDisplayService,
             IFileService fileService,
-            ICurrentUserService currentUserService)
+            ICurrentUserService currentUserService,
+            IEmailService emailService)
         {
             _taskRepository = taskRepository;
             _employeeRepository = employeeRepository;
@@ -63,6 +65,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
             _fileService = fileService;
             _notificationService = notificationService;
             _userDisplayService = userDisplayService;
+            _emailService = emailService;
             _currentUserService = currentUserService;
 
         }
@@ -275,9 +278,49 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                             task.AssignedById,
                             task.AssignedByRole,
                             "Task Status Changed",
-                             $"Task '{task.TaskName}' status changed from {oldStatus} to {task.Status} by {updatedByName}.",
+                            $"Task '{task.TaskName}' status changed from {oldStatus} to {task.Status} by {updatedByName}.",
                             NotificationType.TaskStatusChanged,
                             task.Id);
+
+                        var email = await _userDisplayService.GetUserEmail(
+                            task.AssignedById,
+                            task.AssignedByRole);
+
+                        if (!string.IsNullOrEmpty(email))
+                        {
+                            var taskUrl = $"http://localhost:5173/dashboard?taskId={task.Id}";
+
+                            await _emailService.SendStatusUpdatedEmailAsync(
+                                email,
+                                updatedByName,
+                                task.TaskName,
+                                oldStatus.ToString(),
+                                request.Status.Value.ToString(),
+                                taskUrl,
+                                "updated the task status.");
+                        }
+                    }
+
+                    foreach (var assignee in task.TaskAssignees)
+                    {
+                        if (assignee.EmployeeId != request.UpdatedById)
+                        {
+                            var employee = await _employeeRepository.GetByIdAsync(assignee.EmployeeId);
+
+                            if (employee != null)
+                            {
+                                var taskUrl = $"http://localhost:5173/dashboard?taskId={task.Id}";
+
+                                await _emailService.SendStatusUpdatedEmailAsync(
+                                    employee.Email,
+                                    updatedByName,
+                                    task.TaskName,
+                                    oldStatus.ToString(),
+                                    request.Status.Value.ToString(),
+                                    taskUrl,
+                                    "updated the task status.");
+                            }
+                        }
                     }
                 }
 

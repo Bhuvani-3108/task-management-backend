@@ -42,6 +42,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
         private readonly INotificationService _notificationService;
         private readonly ITaskRepository _taskRepository;
         private readonly IUserDisplayService _userDisplayService;
+        private readonly IEmailService _emailService;
         private readonly ICurrentUserService _currentUserService;
 
         public UpdateSubTaskCommandHandler(
@@ -51,6 +52,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             IDateTimeProvider dateTimeProvider,
             INotificationService notificationService,
             IUserDisplayService userDisplayService,
+            IEmailService emailService,
             ICurrentUserService currentUserService)
         {
             _subTaskRepository = subTaskRepository;
@@ -59,6 +61,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             _taskRepository = taskRepository;
             _notificationService = notificationService;
             _userDisplayService = userDisplayService;
+            _emailService = emailService;
             _currentUserService = currentUserService;
         }
 
@@ -76,6 +79,9 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                 request,
                 subTask,
                 _dateTimeProvider);
+             
+
+          
 
             SubTaskValidation.ValidateEditPermission(
                 subTask,
@@ -257,28 +263,48 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                         NewValue = request.Status.Value.ToString(),
                         CreatedAt = _dateTimeProvider.Now
                     });
-
                 int notifyEmployeeId;
                 RoleType notifyRole;
 
                 if (currentUserId == subTask.AssignedToId)
                 {
+                    // Employee updated -> notify Admin
                     notifyEmployeeId = subTask.AssignedById;
                     notifyRole = subTask.AssignedByRole;
                 }
                 else
                 {
+                    // Admin updated -> notify Employee
                     notifyEmployeeId = subTask.AssignedToId;
                     notifyRole = RoleType.Employee;
                 }
 
                 await _notificationService.SendNotificationAsync(
-                      notifyEmployeeId,
-                      notifyRole,
-                      "Sub Task Status Changed",
-                     $"Sub Task '{subTask.SubTaskName}' status changed from {oldStatus} to {request.Status.Value} by {updatedByName}.",
-                      NotificationType.SubTaskStatusChanged,
-                      subTask.Id);
+                    notifyEmployeeId,
+                    notifyRole,
+                    "Sub Task Status Changed",
+                    $"Sub Task '{subTask.SubTaskName}' status changed from {oldStatus} to {request.Status.Value} by {updatedByName}.",
+                    NotificationType.SubTaskStatusChanged,
+                    subTask.Id);
+
+                var receiverEmail = await _userDisplayService.GetUserEmail(
+                    notifyEmployeeId,
+                    notifyRole);
+
+                if (!string.IsNullOrEmpty(receiverEmail))
+                {
+                    var taskUrl = $"http://localhost:5173/dashboard?taskId={task.Id}";
+
+                    await _emailService.SendStatusUpdatedEmailAsync(
+                        receiverEmail,
+                        updatedByName,
+                        subTask.SubTaskName,
+                        oldStatus.ToString(),
+                        request.Status.Value.ToString(),
+                        taskUrl,
+                        "updated the subtask status.");
+                }
+
             }
             
 
