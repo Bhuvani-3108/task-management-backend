@@ -3,7 +3,6 @@ using DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask;
 using DigiTask.Application.Interfaces;
 using DigiTask.Core.Entities;
 using DigiTask.Core.Enum;
-using System.Threading.Tasks;
 
 
 namespace DigiTask.Application.Common.Validation
@@ -91,46 +90,5 @@ namespace DigiTask.Application.Common.Validation
                     "Deadline must be a future date and time.");
             }
         }
-
-
-        public static void ValidateEditPermission(
-                SubTaskEntity subTask,
-                 TaskEntity task,
-                int currentUserId,
-                RoleType currentUserRole)
-        {
-            // SuperAdmin can edit any subtask
-            if (currentUserRole == RoleType.SuperAdmin)
-            {
-                return;
-            }
-
-            // SubTask creator can edit
-            if (subTask.AssignedById == currentUserId &&
-                subTask.AssignedByRole == currentUserRole)
-            {
-                return;
-            }
-
-            // Main Task Creator
-            if (task.AssignedById == currentUserId &&
-                task.AssignedByRole == currentUserRole)
-            {
-                return;
-            }
-
-            // Any assigned employee can edit
-            if (task.TaskAssignees.Any(x => x.EmployeeId == currentUserId))
-            {
-                return;
-            }
-
-
-            throw new UnauthorizedAccessException(
-                "You are not authorized to edit this subtask.");
-        }
-
-
-
     }
 }

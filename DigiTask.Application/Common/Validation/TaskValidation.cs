@@ -121,43 +121,5 @@ namespace DigiTask.Application.Common.Validation
                         "Image size must be less than 2 MB.");
             }
         }
-        public static void ValidateEditPermission(
-           TaskEntity task,
-           int currentUserId,
-           RoleType currentUserRole)
-
-
-        {
-
-            // SuperAdmin can edit any task
-            if (currentUserRole == RoleType.SuperAdmin)
-            {
-                return;
-            }
-
-            // Task creator can edit
-            if (task.AssignedById == currentUserId &&
-                task.AssignedByRole == currentUserRole)
-            {
-                return;
-            }
-
-            // Any assigned employee can edit
-            if (task.TaskAssignees.Any(x => x.EmployeeId == currentUserId))
-            {
-                return;
-            }
-
-            throw new UnauthorizedAccessException(
-                "You are not authorized to edit this task.");
-        }
-
-
-
-
-
-
-
-
     }
 }

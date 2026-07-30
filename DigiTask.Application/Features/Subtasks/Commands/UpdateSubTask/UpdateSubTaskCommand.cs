@@ -42,7 +42,6 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
         private readonly INotificationService _notificationService;
         private readonly ITaskRepository _taskRepository;
         private readonly IUserDisplayService _userDisplayService;
-        private readonly ICurrentUserService _currentUserService;
         private readonly IEmailService _emailService;
 
         public UpdateSubTaskCommandHandler(
@@ -52,7 +51,6 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             IDateTimeProvider dateTimeProvider,
             INotificationService notificationService,
             IUserDisplayService userDisplayService,
-             ICurrentUserService currentUserService,
             IEmailService emailService)
         {
             _subTaskRepository = subTaskRepository;
@@ -62,7 +60,6 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             _notificationService = notificationService;
             _userDisplayService = userDisplayService;
             _emailService = emailService;
-            _currentUserService = currentUserService;
         }
 
         public async Task<SubTaskDto> Handle(
@@ -72,19 +69,20 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             var subTask =
                 await _subTaskRepository.GetByIdAsync(request.Id);
 
+      
+
+
             SubTaskValidation.Validate(
                 request,
                 subTask,
                 _dateTimeProvider);
-            
-            var task =
-               await _taskRepository.GetByIdAsync(subTask.TaskId);
+             
 
-            SubTaskValidation.ValidateEditPermission(
-               subTask,
-               task,
-               _currentUserService.UserId,
-               _currentUserService.Role);
+          
+
+            var task =
+        await _taskRepository.GetByIdAsync(subTask.TaskId);
+
 
 
             if (task == null)

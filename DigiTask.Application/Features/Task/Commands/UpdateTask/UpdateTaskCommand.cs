@@ -46,7 +46,6 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
         private readonly IFileService _fileService;
         private readonly INotificationService _notificationService;
         private readonly IUserDisplayService _userDisplayService;
-        private readonly ICurrentUserService _currentUserService;
         private readonly IEmailService _emailService;
 
         public UpdateTaskCommandHandler(
@@ -65,7 +64,6 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
             _fileService = fileService;
             _notificationService = notificationService;
             _userDisplayService = userDisplayService;
-            _currentUserService = currentUserService;
             _emailService = emailService;
 
         }
@@ -80,10 +78,6 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                 task,
                 _dateTimeProvider);
 
-            TaskValidation.ValidateEditPermission(
-               task,
-               _currentUserService.UserId,
-               _currentUserService.Role);
 
 
             TaskValidation.ValidateImages(request.Images);
