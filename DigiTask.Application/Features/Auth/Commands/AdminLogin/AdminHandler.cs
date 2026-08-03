@@ -127,6 +127,7 @@ namespace DigiTask.Application.Features.Auth.Commands.Login
                 return new AuthResponseDto
                 {
                     Id = employee.Id,
+                    FirstName = employee.FirstName,
                     Email = employee.Email,
                     Role = employee.Role,
                     AccessToken = accessToken,

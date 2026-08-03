@@ -33,18 +33,33 @@ namespace DigiTask.Infrastructure.Services
             return GenerateToken(claims);
         }
 
+        //public string GenerateAccessTokenEmployee(EmployeeEntity employee)
+        //{
+        //    var claims = new[]
+        //    {
+        //        new Claim(JwtRegisteredClaimNames.Sub, employee.Id.ToString()),
+        //        new Claim("EmployeeId", employee.Id.ToString()),
+        //        new Claim(ClaimTypes.Name, employee.Email),
+        //        new Claim(ClaimTypes.Role,employee.Role.ToString())
+        //    };
+
+        //    return GenerateToken(claims);
+        //}
+
         public string GenerateAccessTokenEmployee(EmployeeEntity employee)
         {
             var claims = new[]
             {
                 new Claim(JwtRegisteredClaimNames.Sub, employee.Id.ToString()),
                 new Claim("EmployeeId", employee.Id.ToString()),
-                new Claim(ClaimTypes.Name, employee.Email),
-                new Claim(ClaimTypes.Role,employee.Role.ToString())
-            };
+                new Claim(ClaimTypes.Name, employee.FirstName),
+                new Claim(ClaimTypes.Email, employee.Email),
+                new Claim(ClaimTypes.Role, employee.Role.ToString())
+             };
 
             return GenerateToken(claims);
         }
+
 
         private string GenerateToken(Claim[] claims)
         {

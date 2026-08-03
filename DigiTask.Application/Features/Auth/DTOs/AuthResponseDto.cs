@@ -10,6 +10,8 @@ namespace DigiTask.Application.Features.Auth.DTOs
         public DateTime ExpiresAt { get; set; }
         public RoleType Role { get; set; } 
         public string Email { get; set; } = string.Empty;
+        public string FirstName { get; set; } = string.Empty;
+
         public long Id { get; set; }
     }
 }

@@ -77,8 +77,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
 
             TaskValidation.Validate(
                 request,
-                task,
-                _dateTimeProvider);
+                task);
 
             TaskValidation.ValidateEditPermission(
                 task,
@@ -227,18 +226,22 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                         });
 
 
-                        await _notificationService.SendNotificationAsync(
-                             employeeId,
-                             RoleType.Employee,
-                             "New Task Assigned",
-                             $"New task '{task.TaskName}' assigned by {updatedByName}.",
-                             NotificationType.TaskAssigned,
-                             task.Id);
+                        var employee = await _employeeRepository.GetByIdAsync(employeeId);
+
+                        if (employee != null)
+                        {
+                            await _notificationService.SendNotificationAsync(
+                                employee.Id,
+                                employee.Role,
+                                "New Task Assigned",
+                                $"New task '{task.TaskName}' assigned by {updatedByName}.",
+                                NotificationType.TaskAssigned,
+                                task.Id);
+                        }
                     }
                 }
             }
 
-           
 
             var oldStatus = task.Status;
 
@@ -260,19 +263,31 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
 
                     foreach (var assignee in task.TaskAssignees)
                     {
-                        if (assignee.EmployeeId != request.UpdatedById)
+                        bool isSameUser =
+                             (request.UpdatedByRole == RoleType.Employee ||
+                              request.UpdatedByRole == RoleType.TeamLead) &&
+                             assignee.EmployeeId == request.UpdatedById;
+
+                        if (!isSameUser)
                         {
-                            await _notificationService.SendNotificationAsync(
-                                assignee.EmployeeId,
-                                RoleType.Employee,
-                                "Task Status Changed",
+                            var employee = await _employeeRepository.GetByIdAsync(assignee.EmployeeId);
+
+                            if (employee != null)
+                            {
+                                await _notificationService.SendNotificationAsync(
+                                    employee.Id,
+                                    employee.Role,
+                                    "Task Status Changed",
                                     $"Task '{task.TaskName}' status changed from {oldStatus} to {task.Status} by {updatedByName}.",
-                                NotificationType.TaskStatusChanged,
-                                task.Id);
+                                    NotificationType.TaskStatusChanged,
+                                    task.Id);
+                            }
                         }
                     }
 
-                    if (task.AssignedById != request.UpdatedById)
+
+                    if (task.AssignedById != request.UpdatedById ||
+                        task.AssignedByRole != request.UpdatedByRole)
                     {
                         await _notificationService.SendNotificationAsync(
                             task.AssignedById,

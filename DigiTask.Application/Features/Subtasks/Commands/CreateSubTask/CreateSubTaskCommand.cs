@@ -145,8 +145,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
             await _subTaskRepository.UpdateAsync(createdSubTask);
 
             await _notificationService.SendNotificationAsync(
-                createdSubTask.AssignedToId,
-                RoleType.Employee,
+                employee.Id,
+                employee.Role,
                 "New Sub Task Assigned",
                 $"New sub task '{createdSubTask.SubTaskName}' assigned by {assignedByName}.",
                 NotificationType.SubTaskAssigned,
