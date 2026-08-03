@@ -80,16 +80,11 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                 subTask,
                 _dateTimeProvider);
              
-
-          
-
             SubTaskValidation.ValidateEditPermission(
                 subTask,
                 task,
                 _currentUserService.UserId,
                 _currentUserService.Role);
-
-           
 
             if (task == null)
                 throw new KeyNotFoundException("Task not found.");
@@ -219,14 +214,14 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                 });
 
                 await _notificationService.SendNotificationAsync(
-                    request.AssignedToId.Value,
-                    RoleType.Employee,
+                    newEmployee.Id,
+                    newEmployee.Role,
                     "New Sub Task Assigned",
                     $"New sub task '{subTask.SubTaskName}' assigned by {updatedByName}.",
                     NotificationType.SubTaskAssigned,
                     subTask.Id);
-            }
 
+            }
 
             if (request.Status.HasValue &&
                 request.Status.Value != subTask.Status)
@@ -263,20 +258,29 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                         NewValue = request.Status.Value.ToString(),
                         CreatedAt = _dateTimeProvider.Now
                     });
-                int notifyEmployeeId;
-                RoleType notifyRole;
+                    int notifyEmployeeId;
+                    RoleType notifyRole;
 
-                if (currentUserId == subTask.AssignedToId)
+                bool isAssignee =
+                     request.UpdatedByRole != RoleType.SuperAdmin &&
+                     currentUserId == subTask.AssignedToId;
+
+                if (isAssignee)
                 {
-                    // Employee updated -> notify Admin
+                    // Assignee updated -> notify Admin
                     notifyEmployeeId = subTask.AssignedById;
                     notifyRole = subTask.AssignedByRole;
                 }
                 else
                 {
-                    // Admin updated -> notify Employee
-                    notifyEmployeeId = subTask.AssignedToId;
-                    notifyRole = RoleType.Employee;
+                    // Admin/other updater -> notify assignee
+                    var employee = await _employeeRepository.GetByIdAsync(subTask.AssignedToId);
+
+                    if (employee == null)
+                        throw new KeyNotFoundException("Assigned employee not found.");
+
+                    notifyEmployeeId = employee.Id;
+                    notifyRole = employee.Role;
                 }
 
                 await _notificationService.SendNotificationAsync(
@@ -307,7 +311,6 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
 
             }
             
-
             await _subTaskRepository.UpdateAsync(subTask);
 
             var assignedEmployee =

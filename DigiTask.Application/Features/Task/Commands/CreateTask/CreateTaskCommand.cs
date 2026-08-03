@@ -158,32 +158,35 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
 
             foreach (var employeeId in request.AssignedToIds)
             {
-                await _notificationService.SendNotificationAsync(
-                     employeeId,
-                     RoleType.Employee,
-                     "New Task Assigned",
-                     $"New task '{createdTask.TaskName}' assigned by {assignedByName}.",
-                     NotificationType.TaskAssigned,
-                     createdTask.Id);
-
-
                 var employee = await _employeeRepository.GetByIdAsync(employeeId);
 
-                if (employee != null)
+                if (employee == null)
+                    continue;
+
+                if (employee.Id == request.AssignedById &&
+                    employee.Role == request.AssignedByRole)
                 {
-                    var taskUrl = $"http://localhost:5173/dashboard?taskId={createdTask.Id}";
-
-
-                    await _emailService.SendTaskAssignedEmailAsync(
-                        employee.Email,
-                        assignedByName,
-                        createdTask.TaskName,
-                        createdTask.Priority.ToString(),
-                        createdTask.Deadline,
-                        taskUrl,
-                        "assigned a task to you.");
+                    continue;
                 }
 
+                await _notificationService.SendNotificationAsync(
+                    employee.Id,
+                    employee.Role,   // <-- Use actual role
+                    "New Task Assigned",
+                    $"New task '{createdTask.TaskName}' assigned by {assignedByName}.",
+                    NotificationType.TaskAssigned,
+                    createdTask.Id);
+
+                var taskUrl = $"http://localhost:5173/dashboard?taskId={createdTask.Id}";
+
+                await _emailService.SendTaskAssignedEmailAsync(
+                    employee.Email,
+                    assignedByName,
+                    createdTask.TaskName,
+                    createdTask.Priority.ToString(),
+                    createdTask.Deadline,
+                    taskUrl,
+                    "assigned a task to you.");
             }
 
             return new TaskDto

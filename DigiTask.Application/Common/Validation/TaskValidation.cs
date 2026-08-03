@@ -24,8 +24,7 @@ namespace DigiTask.Application.Common.Validation
 
         public static void Validate(
             UpdateTaskCommand request,
-            TaskEntity task,
-            IDateTimeProvider dateTimeProvider)
+            TaskEntity task)
         {
             ValidateTaskExists(task);
 

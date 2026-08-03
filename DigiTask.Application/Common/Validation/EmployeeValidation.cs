@@ -13,7 +13,7 @@ namespace DigiTask.Application.Common.Validation
       
         public static void Validate(CreateEmployeeCommand request)
         {
-            ValidateCommon(request.FirstName, request.LastName);
+            ValidateCommon(request.FirstName);
 
             ValidateEmail(request.Email);
 
@@ -28,7 +28,7 @@ namespace DigiTask.Application.Common.Validation
 
         public static void Validate(UpdateEmployeeCommand request)
         {
-            ValidateCommon(request.FirstName, request.LastName);
+            ValidateCommon(request.FirstName);
 
             ValidatePhone(request.PhoneNumber);
 
@@ -48,13 +48,11 @@ namespace DigiTask.Application.Common.Validation
             }
         }
 
-        private static void ValidateCommon(string firstName, string lastName)
+        private static void ValidateCommon(string firstName)
         {
             if (string.IsNullOrWhiteSpace(firstName))
                 throw new ArgumentException("First Name is required.");
 
-            if (string.IsNullOrWhiteSpace(lastName))
-                throw new ArgumentException("Last Name is required.");
         }
 
         private static void ValidateEmail(string email)
