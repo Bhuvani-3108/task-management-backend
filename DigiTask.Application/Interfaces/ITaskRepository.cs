@@ -33,8 +33,8 @@ namespace DigiTask.Application.Interfaces
         Task<int> GetActiveTasksCountAsync();
         //Task<List<RecentTaskDto>> GetRecentTasksAsync(int count);
         Task<List<RecentTaskDto>> GetRecentTasksAsync(
-    int count,
-    DepartmentType? department);
+            DepartmentType? department,
+            int? assigneeId);
         //Task<TaskStatusOverviewDto> GetTaskStatusOverviewAsync();
 
         Task<TaskStatusOverviewDto> GetTaskStatusOverviewAsync(

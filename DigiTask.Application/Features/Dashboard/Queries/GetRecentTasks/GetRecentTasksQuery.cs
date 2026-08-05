@@ -10,7 +10,10 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetRecentTasks
     {
         public int EmployeeId { get; set; }
         public RoleType Role { get; set; }
-        public int Count { get; set; } = 10;
+        public DepartmentType? Department { get; set; }
+
+        public int? AssigneeId { get; set; }
+
 
     }
 
@@ -20,7 +23,6 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetRecentTasks
         private readonly ITaskRepository _taskRepository;
         private readonly IEmployeeRepository _employeeRepository;
         private readonly IUserDisplayService _userDisplayService;
-
 
         public GetRecentTasksQueryHandler(
             IEmployeeRepository employeeRepository,
@@ -33,11 +35,34 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetRecentTasks
         }
 
         public async Task<List<RecentTaskDto>> Handle(
-    GetRecentTasksQuery request,
-    CancellationToken cancellationToken)
+      GetRecentTasksQuery request,
+      CancellationToken cancellationToken)
         {
+            DepartmentType? department = null;
+            int? assigneeId = request.AssigneeId;
+
+            if (request.Role == RoleType.SuperAdmin)
+            {
+                department = request.Department;
+            }
+            else
+            {
+                var employee = await _employeeRepository
+                    .GetByIdAsync(request.EmployeeId);
+
+                if (employee == null)
+                    throw new KeyNotFoundException("Employee not found.");
+
+                department = employee.Department;
+
+                if (request.Role == RoleType.Employee)
+                {
+                    assigneeId = request.EmployeeId;
+                }
+            }
+
             var recentTasks = await _taskRepository
-                .GetRecentTasksAsync(request.Count, null);
+                .GetRecentTasksAsync(department, assigneeId);
 
             foreach (var task in recentTasks)
             {

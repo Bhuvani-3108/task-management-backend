@@ -88,14 +88,36 @@ namespace DigiTask.Api.Controllers
 
         [HttpGet("recent-tasks")]
         [Permission("View Dashboard")]
-        public async Task<ActionResult<ApiResponse<List<RecentTaskDto>>>> GetRecentTasks()
+        public async Task<ActionResult<ApiResponse<List<RecentTaskDto>>>> GetRecentTasks(
+    [FromQuery] DepartmentType? department,
+    [FromQuery] int? assigneeId)
         {
-            var result = await _mediator.Send(
-                new GetRecentTasksQuery());
+            var role = Enum.Parse<RoleType>(
+                User.FindFirst(ClaimTypes.Role)!.Value);
 
-            return Ok(
-                ApiResponse<List<RecentTaskDto>>
-                    .SuccessResponse(result));
+            int employeeId = 0;
+
+            if (role == RoleType.SuperAdmin)
+            {
+                employeeId = 0;
+            }
+            else
+            {
+                employeeId = int.Parse(
+                    User.FindFirst("EmployeeId")!.Value);
+            }
+
+            var result = await _mediator.Send(
+             new GetRecentTasksQuery
+             {
+                 EmployeeId = employeeId,
+                 Role = role,
+                 Department = department,
+                 AssigneeId = assigneeId
+             });
+
+            return Ok(ApiResponse<List<RecentTaskDto>>
+                .SuccessResponse(result));
         }
     }
 }

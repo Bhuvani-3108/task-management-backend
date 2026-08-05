@@ -32,7 +32,7 @@
                               box-shadow:0 2px 8px rgba(0,0,0,.1);'>
 
                 <tr>
-                <td style='background:#2563eb;
+                <td style='background:#0b1537;
                            color:white;
                            padding:20px;
                            font-size:24px;
@@ -73,7 +73,7 @@
 
                 <table cellpadding='0' cellspacing='0'>
                 <tr>
-                <td bgcolor='#2563eb'
+                <td bgcolor='#0b1537'
                     style='border-radius:5px;'>
 
                 <a href='{taskUrl}'
@@ -162,7 +162,7 @@
                   box-shadow:0 2px 8px rgba(0,0,0,.1);'>
 
     <tr>
-    <td style='background:#2563eb;
+    <td style='background:#0b1537;
                color:white;
                padding:20px;
                font-size:24px;
@@ -198,7 +198,7 @@
 
     <table cellpadding='0' cellspacing='0'>
     <tr>
-    <td bgcolor='#2563eb'
+    <td bgcolor='#0b1537'
         style='border-radius:5px;'>
 
     <a href='{taskUrl}'

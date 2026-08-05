@@ -95,7 +95,9 @@
                     Designation = employee.Designation,
                     Department = employee.Department,
                     Role = employee.Role,
-                    CreatedAt = employee.CreatedAt
+                    CreatedAt = employee.CreatedAt,
+                    IsActive = employee.IsActive
+
                 };
             }
         }

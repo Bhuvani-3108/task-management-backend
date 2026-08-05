@@ -217,8 +217,9 @@ namespace DigiTask.Infrastructure.Repositories
         }
 
 public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
-    int count,
-    DepartmentType? department)        {
+    
+    DepartmentType? department,
+    int? assigneeId)        {
             
             var query = _context.Tasks
                 .Include(x => x.TaskAssignees)
@@ -232,9 +233,15 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
                 query = query.Where(x => x.Department == department);
             }
 
+            if (assigneeId.HasValue)
+            {
+                query = query.Where(x =>
+                    x.TaskAssignees.Any(a => a.EmployeeId == assigneeId.Value));
+            }
+
             return await query
                             .OrderByDescending(x => x.CreatedAt)
-                .Take(count)
+              
                .Select(x => new RecentTaskDto
                {
                    TaskId = x.Id,
