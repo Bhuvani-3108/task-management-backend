@@ -14,7 +14,7 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
     {
         public int Id { get; set; }
         public string FirstName { get; set; } = string.Empty;
-        public string LastName { get; set; } = string.Empty;
+        public string? LastName { get; set; }
         public DesignationType Designation { get; set; }
         public DepartmentType Department { get; set; }
         public GenderType? Gender { get; set; }
@@ -67,7 +67,7 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
 
 
             employee.FirstName = request.FirstName.Trim();
-            employee.LastName = request.LastName.Trim();
+            employee.LastName = request.LastName?.Trim() ?? string.Empty;
             employee.Designation = request.Designation;
             employee.Department = request.Department;
             employee.Gender = request.Gender;
