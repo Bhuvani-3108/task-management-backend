@@ -11,7 +11,6 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetRecentTasks
         public int EmployeeId { get; set; }
         public RoleType Role { get; set; }
         public DepartmentType? Department { get; set; }
-
         public int? AssigneeId { get; set; }
 
 

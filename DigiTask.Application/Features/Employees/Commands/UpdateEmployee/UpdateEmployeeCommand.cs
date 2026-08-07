@@ -21,6 +21,11 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
         public RoleType Role { get; set; }
         public string PhoneNumber { get; set; } = string.Empty;
         public IFormFile? ProfileImage { get; set; }
+
+
+        public string? CurrentPassword { get; set; }
+        public string? NewPassword { get; set; }
+        public string? ConfirmPassword { get; set; }
     }
 
     public class UpdateEmployeeCommandHandler
@@ -29,16 +34,19 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
         private readonly IEmployeeRepository _employeeRepository;
         private readonly IFileService _fileService;
         private readonly IDateTimeProvider _dateTimeProvider;
+        private readonly IPasswordService _passwordService;
 
         public UpdateEmployeeCommandHandler(
             IEmployeeRepository employeeRepository,
             IFileService fileService,
-            IDateTimeProvider dateTimeProvider)
+            IDateTimeProvider dateTimeProvider,
+            IPasswordService passwordService)
         {
 
             _employeeRepository = employeeRepository;
             _fileService = fileService;
             _dateTimeProvider = dateTimeProvider;
+            _passwordService = passwordService;
         }
 
         public async Task<UpdateEmployeeDto> Handle(
@@ -49,6 +57,28 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
 
             if (employee is null)
                 throw new KeyNotFoundException("Employee not found.");
+
+
+            if (!string.IsNullOrWhiteSpace(request.NewPassword))
+            {
+                if (string.IsNullOrWhiteSpace(request.CurrentPassword))
+                    throw new ArgumentException("Current password is required.");
+
+                if (request.NewPassword != request.ConfirmPassword)
+                    throw new ArgumentException(
+                        "New password and confirm password do not match.");
+
+                var isCurrentPasswordValid = _passwordService.Verify(
+                    employee.PasswordHash,
+                    request.CurrentPassword);
+
+                if (!isCurrentPasswordValid)
+                    throw new UnauthorizedAccessException(
+                        "Current password is incorrect.");
+
+                employee.PasswordHash =
+                    _passwordService.Hash(request.NewPassword);
+            }
 
             EmployeeValidation.Validate(request);
             EmployeeValidation.ValidateImageFile(request.ProfileImage);
