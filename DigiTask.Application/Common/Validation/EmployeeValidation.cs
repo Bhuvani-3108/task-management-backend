@@ -70,7 +70,7 @@ namespace DigiTask.Application.Common.Validation
             }
         }
 
-        private static void ValidatePassword(string password, string confirmPassword)
+        public static void ValidatePassword(string password, string confirmPassword)
         {
             if (string.IsNullOrWhiteSpace(password))
                 throw new ArgumentException("Password is required.");
@@ -89,6 +89,10 @@ namespace DigiTask.Application.Common.Validation
 
             if (!password.Any(char.IsDigit))
                 throw new ArgumentException("Password must contain number.");
+
+            if (!password.Any(ch => !char.IsLetterOrDigit(ch)))
+                throw new ArgumentException(
+                    "Password must contain special character.");
         }
 
   

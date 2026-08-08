@@ -58,15 +58,14 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
             if (employee is null)
                 throw new KeyNotFoundException("Employee not found.");
 
-
             if (!string.IsNullOrWhiteSpace(request.NewPassword))
             {
                 if (string.IsNullOrWhiteSpace(request.CurrentPassword))
                     throw new ArgumentException("Current password is required.");
 
-                if (request.NewPassword != request.ConfirmPassword)
-                    throw new ArgumentException(
-                        "New password and confirm password do not match.");
+                EmployeeValidation.ValidatePassword(
+                    request.NewPassword,
+                    request.ConfirmPassword ?? string.Empty);
 
                 var isCurrentPasswordValid = _passwordService.Verify(
                     employee.PasswordHash,

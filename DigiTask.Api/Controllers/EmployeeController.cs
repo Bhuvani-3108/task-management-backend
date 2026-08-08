@@ -110,7 +110,7 @@ namespace DigiTask.API.Controllers
         }
 
         [HttpPut("me")]
-        [Permission("ManageProfile")]
+        [Permission("Manage Profile")]
         public async Task<ActionResult<ApiResponse<UpdateEmployeeDto>>> UpdateMyProfile(
     [FromForm] UpdateEmployeeCommand command)
         {
@@ -131,7 +131,7 @@ namespace DigiTask.API.Controllers
 
 
         [HttpGet("me")]
-        [Permission("ManageProfile")]
+        [Permission("Manage Profile")]
         public async Task<ActionResult<ApiResponse<EmployeeDto>>> GetMyProfile()
         {
             var employeeId = User.FindFirstValue("EmployeeId");
