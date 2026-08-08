@@ -74,6 +74,8 @@ namespace DigiTask.Infrastructure
 
             services.AddScoped<IEmailService, EmailService>();
 
+            services.AddHostedService<NotificationCleanupService>();
+
             return services;
         }
     }

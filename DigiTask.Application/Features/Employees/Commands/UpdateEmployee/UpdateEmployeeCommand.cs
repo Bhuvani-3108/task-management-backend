@@ -58,14 +58,27 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
             if (employee is null)
                 throw new KeyNotFoundException("Employee not found.");
 
-            if (!string.IsNullOrWhiteSpace(request.NewPassword))
+
+            if (!string.IsNullOrWhiteSpace(request.CurrentPassword) ||
+                !string.IsNullOrWhiteSpace(request.NewPassword) ||
+                !string.IsNullOrWhiteSpace(request.ConfirmPassword))
             {
                 if (string.IsNullOrWhiteSpace(request.CurrentPassword))
                     throw new ArgumentException("Current password is required.");
 
+                if (string.IsNullOrWhiteSpace(request.NewPassword))
+                    throw new ArgumentException("New password is required.");
+
+                if (string.IsNullOrWhiteSpace(request.ConfirmPassword))
+                    throw new ArgumentException("Confirm password is required.");
+
                 EmployeeValidation.ValidatePassword(
                     request.NewPassword,
-                    request.ConfirmPassword ?? string.Empty);
+                    request.ConfirmPassword);
+
+                if (request.CurrentPassword == request.NewPassword)
+                    throw new ArgumentException(
+                        "New password cannot be the same as the current password.");
 
                 var isCurrentPasswordValid = _passwordService.Verify(
                     employee.PasswordHash,
@@ -78,6 +91,8 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
                 employee.PasswordHash =
                     _passwordService.Hash(request.NewPassword);
             }
+
+
 
             EmployeeValidation.Validate(request);
             EmployeeValidation.ValidateImageFile(request.ProfileImage);
