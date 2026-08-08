@@ -21,6 +21,7 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
         public RoleType Role { get; set; }
         public string PhoneNumber { get; set; } = string.Empty;
         public IFormFile? ProfileImage { get; set; }
+        public bool RemoveProfileImage { get; set; }
 
 
         public string? CurrentPassword { get; set; }
@@ -94,10 +95,32 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
 
 
 
+            //EmployeeValidation.Validate(request);
+            //EmployeeValidation.ValidateImageFile(request.ProfileImage);
+
+            //if (request.ProfileImage != null)
+            //{
+            //    if (!string.IsNullOrWhiteSpace(employee.ProfileImageUrl))
+            //    {
+            //        _fileService.DeleteFile(employee.ProfileImageUrl);
+            //    }
+
+            //    employee.ProfileImageUrl = await _fileService.UploadFileAsync(
+            //        request.ProfileImage,
+            //        "employees");
+            //}
             EmployeeValidation.Validate(request);
             EmployeeValidation.ValidateImageFile(request.ProfileImage);
 
-            if (request.ProfileImage != null)
+            if (request.RemoveProfileImage)
+            {
+                if (!string.IsNullOrWhiteSpace(employee.ProfileImageUrl))
+                {
+                    _fileService.DeleteFile(employee.ProfileImageUrl);
+                    employee.ProfileImageUrl = null;
+                }
+            }
+            else if (request.ProfileImage != null)
             {
                 if (!string.IsNullOrWhiteSpace(employee.ProfileImageUrl))
                 {
@@ -108,7 +131,6 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
                     request.ProfileImage,
                     "employees");
             }
-
 
             employee.FirstName = request.FirstName.Trim();
             employee.LastName = request.LastName?.Trim() ?? string.Empty;
