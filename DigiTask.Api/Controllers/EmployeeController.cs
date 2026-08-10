@@ -60,7 +60,6 @@ namespace DigiTask.API.Controllers
         [HttpPatch("{id}/status")]
         [Permission("Edit Team")]
 
-
         public async Task<ActionResult<ApiResponse<bool>>> UpdateEmployeeStatus(
            int id,
            [FromBody] UpdateEmployeeStatusRequest request)
@@ -111,7 +110,7 @@ namespace DigiTask.API.Controllers
         }
 
         [HttpPut("me")]
-        [Permission("View Team")]
+        [Permission("Manage Profile")]
         public async Task<ActionResult<ApiResponse<UpdateEmployeeDto>>> UpdateMyProfile(
     [FromForm] UpdateEmployeeCommand command)
         {
@@ -132,7 +131,7 @@ namespace DigiTask.API.Controllers
 
 
         [HttpGet("me")]
-        [Permission("View Team")]
+        [Permission("Manage Profile")]
         public async Task<ActionResult<ApiResponse<EmployeeDto>>> GetMyProfile()
         {
             var employeeId = User.FindFirstValue("EmployeeId");

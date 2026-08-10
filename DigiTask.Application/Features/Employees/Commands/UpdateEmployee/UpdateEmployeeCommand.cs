@@ -21,6 +21,12 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
         public RoleType Role { get; set; }
         public string PhoneNumber { get; set; } = string.Empty;
         public IFormFile? ProfileImage { get; set; }
+        public bool RemoveProfileImage { get; set; }
+
+
+        public string? CurrentPassword { get; set; }
+        public string? NewPassword { get; set; }
+        public string? ConfirmPassword { get; set; }
     }
 
     public class UpdateEmployeeCommandHandler
@@ -29,16 +35,19 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
         private readonly IEmployeeRepository _employeeRepository;
         private readonly IFileService _fileService;
         private readonly IDateTimeProvider _dateTimeProvider;
+        private readonly IPasswordService _passwordService;
 
         public UpdateEmployeeCommandHandler(
             IEmployeeRepository employeeRepository,
             IFileService fileService,
-            IDateTimeProvider dateTimeProvider)
+            IDateTimeProvider dateTimeProvider,
+            IPasswordService passwordService)
         {
 
             _employeeRepository = employeeRepository;
             _fileService = fileService;
             _dateTimeProvider = dateTimeProvider;
+            _passwordService = passwordService;
         }
 
         public async Task<UpdateEmployeeDto> Handle(
@@ -50,10 +59,68 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
             if (employee is null)
                 throw new KeyNotFoundException("Employee not found.");
 
+
+            if (!string.IsNullOrWhiteSpace(request.CurrentPassword) ||
+                !string.IsNullOrWhiteSpace(request.NewPassword) ||
+                !string.IsNullOrWhiteSpace(request.ConfirmPassword))
+            {
+                if (string.IsNullOrWhiteSpace(request.CurrentPassword))
+                    throw new ArgumentException("Current password is required.");
+
+                if (string.IsNullOrWhiteSpace(request.NewPassword))
+                    throw new ArgumentException("New password is required.");
+
+                if (string.IsNullOrWhiteSpace(request.ConfirmPassword))
+                    throw new ArgumentException("Confirm password is required.");
+
+                EmployeeValidation.ValidatePassword(
+                    request.NewPassword,
+                    request.ConfirmPassword);
+
+                if (request.CurrentPassword == request.NewPassword)
+                    throw new ArgumentException(
+                        "New password cannot be the same as the current password.");
+
+                var isCurrentPasswordValid = _passwordService.Verify(
+                    employee.PasswordHash,
+                    request.CurrentPassword);
+
+                if (!isCurrentPasswordValid)
+                    throw new UnauthorizedAccessException(
+                        "Current password is incorrect.");
+
+                employee.PasswordHash =
+                    _passwordService.Hash(request.NewPassword);
+            }
+
+
+
+            //EmployeeValidation.Validate(request);
+            //EmployeeValidation.ValidateImageFile(request.ProfileImage);
+
+            //if (request.ProfileImage != null)
+            //{
+            //    if (!string.IsNullOrWhiteSpace(employee.ProfileImageUrl))
+            //    {
+            //        _fileService.DeleteFile(employee.ProfileImageUrl);
+            //    }
+
+            //    employee.ProfileImageUrl = await _fileService.UploadFileAsync(
+            //        request.ProfileImage,
+            //        "employees");
+            //}
             EmployeeValidation.Validate(request);
             EmployeeValidation.ValidateImageFile(request.ProfileImage);
 
-            if (request.ProfileImage != null)
+            if (request.RemoveProfileImage)
+            {
+                if (!string.IsNullOrWhiteSpace(employee.ProfileImageUrl))
+                {
+                    _fileService.DeleteFile(employee.ProfileImageUrl);
+                    employee.ProfileImageUrl = null;
+                }
+            }
+            else if (request.ProfileImage != null)
             {
                 if (!string.IsNullOrWhiteSpace(employee.ProfileImageUrl))
                 {
@@ -64,7 +131,6 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
                     request.ProfileImage,
                     "employees");
             }
-
 
             employee.FirstName = request.FirstName.Trim();
             employee.LastName = request.LastName?.Trim() ?? string.Empty;

@@ -42,5 +42,22 @@ namespace DigiTask.Application.Interfaces
             GetUnreadNotificationsAsync(
                 int userId,
                 RoleType role);
+
+        Task ClearNotificationAsync(
+            int notificationId,
+            int userId,
+            RoleType role);
+
+        Task ClearAllNotificationsAsync(
+                int userId,
+                RoleType role);
+
+
+        Task<List<NotificationDto>>
+            GetClearedNotificationsAsync(
+                int userId,
+                RoleType role);
     }
+
+
 }

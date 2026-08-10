@@ -96,7 +96,28 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasks
                         task.CompletedAt.HasValue
                             ? (task.CompletedAt.Value - task.StartedAt.Value)
                                 .ToString(@"hh\:mm\:ss")
+                            : null,
+
+                    SubTasks = task.SubTasks.Select(st => new SubTaskDto
+                    {
+                        Id = st.Id,
+                        TaskId = st.TaskId,
+                        SubTaskName = st.SubTaskName,
+                        AssignedToId = st.AssignedToId,
+                        AssignedToName = st.AssignedTo != null
+                            ? $"{st.AssignedTo.FirstName} {st.AssignedTo.LastName}"
+                            : string.Empty,
+                        Deadline = st.Deadline,
+                        Priority = st.Priority,
+                        Description = st.Description,
+                        Status = st.Status,
+                        CreatedAt = st.CreatedAt,
+                        StartedAt = st.StartedAt,
+                        CompletedAt = st.CompletedAt,
+                        WorkedTime = st.StartedAt.HasValue && st.CompletedAt.HasValue
+                            ? (st.CompletedAt.Value - st.StartedAt.Value).ToString(@"hh\:mm\:ss")
                             : null
+                    }).ToList()
                 });
             }
 

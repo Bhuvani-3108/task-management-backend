@@ -68,8 +68,11 @@ namespace DigiTask.Api.Controllers
 					_currentUserService.UserId,
 					_currentUserService.Role);
 
-			return Ok("Notification marked as read");
-		}
+            return Ok(new
+            {
+                message = "Notification marked as read"
+            });
+        }
 
 
 
@@ -83,8 +86,11 @@ namespace DigiTask.Api.Controllers
 					_currentUserService.UserId,
 					_currentUserService.Role);
 
-			return Ok("All notifications marked as read");
-		}
+            return Ok(new
+            {
+                message = "All notifications marked as read"
+            });
+        }
 
 
 
@@ -101,5 +107,54 @@ namespace DigiTask.Api.Controllers
 
 			return Ok(result);
 		}
-	}
+
+
+        [HttpPatch("{id}/clear")]
+        [Permission("View Notification")]
+        public async Task<IActionResult>
+    ClearNotification(int id)
+        {
+            await _notificationService
+                .ClearNotificationAsync(
+                    id,
+                    _currentUserService.UserId,
+                    _currentUserService.Role);
+
+            return Ok(new
+            {
+                message = "Notification cleared"
+            });
+        }
+
+        [HttpPatch("clear-all")]
+        [Permission("View Notification")]
+        public async Task<IActionResult>
+    ClearAllNotifications()
+        {
+            await _notificationService
+                .ClearAllNotificationsAsync(
+                    _currentUserService.UserId,
+                    _currentUserService.Role);
+
+            return Ok(new
+            {
+                message = "All notifications cleared"
+            });
+        }
+
+
+        [HttpGet("clear-inbox")]
+        [Permission("View Notification")]
+        public async Task<ActionResult<List<NotificationDto>>>
+    GetClearedNotifications()
+        {
+            var result =
+                await _notificationService
+                    .GetClearedNotificationsAsync(
+                        _currentUserService.UserId,
+                        _currentUserService.Role);
+
+            return Ok(result);
+        }
+    }
 }
