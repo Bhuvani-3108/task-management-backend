@@ -40,20 +40,23 @@ namespace DigiTask.Infrastructure.Repositories
                  .ThenInclude(x => x.Employee)
              .Include(x => x.AssignedBy)
              .Include(x => x.Attachments)
-             .Include(x => x.SubTasks)
+             .Include(x => x.SubTasks.Where(st => !st.IsDeleted))
+                 .ThenInclude(st => st.AssignedTo)
              .Where(x => !x.IsDeleted)
              .AsQueryable();
 
             if (assignedToMe && userId.HasValue)
             {
                 query = query.Where(x =>
-                    x.TaskAssignees.Any(a => a.EmployeeId == userId));
+                    x.TaskAssignees.Any(a => a.EmployeeId == userId) ||
+                    x.SubTasks.Any(st => !st.IsDeleted && st.AssignedToId == userId));
             }
 
             if (assignedToIds != null && assignedToIds.Any())
             {
                 query = query.Where(x =>
-                    x.TaskAssignees.Any(a => assignedToIds.Contains(a.EmployeeId)));
+                    x.TaskAssignees.Any(a => assignedToIds.Contains(a.EmployeeId)) ||
+                    x.SubTasks.Any(st => !st.IsDeleted && assignedToIds.Contains(st.AssignedToId)));
             }
 
             if (department.HasValue)
