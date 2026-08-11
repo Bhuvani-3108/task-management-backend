@@ -1,5 +1,6 @@
 ﻿
 using DigiTask.Application.Interfaces;
+using DigiTask.Application.Common.Validation;
 using DigiTask.Core.Enum;
 using MediatR;
 using Microsoft.AspNetCore.Http;
@@ -59,6 +60,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTaskStatus
                 throw new KeyNotFoundException("Task not found.");
 
             }
+            TaskValidation.ValidateEditPermission(task, _currentUserService.UserId, _currentUserService.Role);
             var oldStatus = task.Status;
 
             if (request.Status == TaskStatusType.InProgress && task.StartedAt == null)
