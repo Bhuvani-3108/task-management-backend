@@ -71,6 +71,12 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
 
             if (task is null)
                 throw new KeyNotFoundException("Task not found.");
+
+            SubTaskValidation.ValidateCreatePermission(
+                task,
+                request.AssignedToId,
+                request.AssignedById,
+                request.AssignedByRole);
             
             var employee =
                 await _employeeRepository.GetByIdAsync(request.AssignedToId);
@@ -105,9 +111,6 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
                 AssignedByRole = request.AssignedByRole,
             };
 
-            var createdSubTask =
-                await _subTaskRepository.CreateAsync(subTask);
-
             task.Activities.Add(new TaskActivityEntity
             {
                 TaskId = task.Id,
@@ -115,34 +118,33 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
                 ChangedById = request.AssignedById,
                 ChangedByRole = request.AssignedByRole,
                 OldValue = string.Empty,
-                NewValue = createdSubTask.SubTaskName,
+                // The entity is persisted below; use the value already available
+                // on the new entity when recording the activity.
+                NewValue = subTask.SubTaskName,
                 CreatedAt = _dateTimeProvider.Now
             });
 
-            createdSubTask.Activities.Add(new SubTaskActivityEntity
+            subTask.Activities.Add(new SubTaskActivityEntity
             {
-                SubTaskId = createdSubTask.Id,
                 ActivityType = SubTaskActivityType.Assigned,
                 ChangedById = request.AssignedById,
                 ChangedByRole = request.AssignedByRole,
-                AssignedToId = createdSubTask.AssignedToId,
+                AssignedToId = subTask.AssignedToId,
                 CreatedAt = _dateTimeProvider.Now
             });
 
-            createdSubTask.Activities.Add(new SubTaskActivityEntity
+            subTask.Activities.Add(new SubTaskActivityEntity
             {
-                SubTaskId = createdSubTask.Id,
                 ActivityType = SubTaskActivityType.SubTaskCreated,
                 ChangedById = request.AssignedById,
                 ChangedByRole = request.AssignedByRole,
                 OldValue = string.Empty,
-                NewValue = createdSubTask.SubTaskName,
+                NewValue = subTask.SubTaskName,
                 CreatedAt = _dateTimeProvider.Now
             });
 
-            await _taskRepository.UpdateAsync(task);
-
-            await _subTaskRepository.UpdateAsync(createdSubTask);
+            var createdSubTask =
+                await _subTaskRepository.CreateAsync(subTask);
 
             await _notificationService.SendNotificationAsync(
                 employee.Id,

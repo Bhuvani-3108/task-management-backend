@@ -127,15 +127,8 @@ namespace DigiTask.Application.Common.Validation
                 return;
             }
 
-            // Task creator can edit
-            if (task.AssignedById == currentUserId &&
-                task.AssignedByRole == currentUserRole)
-            {
-                return;
-            }
-
-            // Any assigned employee can edit
-            if (task.TaskAssignees.Any(x => x.EmployeeId == currentUserId))
+            // Only the task creator or primary assignee may manage the task.
+            if (task.AssignedById == currentUserId || task.AssignedToId == currentUserId)
             {
                 return;
             }

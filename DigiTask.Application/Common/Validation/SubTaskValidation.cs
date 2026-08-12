@@ -51,10 +51,12 @@ namespace DigiTask.Application.Common.Validation
             if (subTask == null)
                 throw new KeyNotFoundException("SubTask not found.");
 
-            if (subTask.Status == TaskStatusType.Completed)
+            // CompletedAt is also checked for records created by older versions.
+            if (subTask.Status == TaskStatusType.Completed ||
+                subTask.CompletedAt.HasValue)
             {
                 throw new InvalidOperationException(
-                    "Completed SubTask cannot be updated.");
+                    "Completed subtask cannot be updated.");
             }
         }
 
@@ -97,36 +99,106 @@ namespace DigiTask.Application.Common.Validation
                 int currentUserId,
                 RoleType currentUserRole)
         {
-            // SuperAdmin can edit any subtask
-            if (currentUserRole == RoleType.SuperAdmin)
+            if (HasManagePermission(subTask, task, currentUserId, currentUserRole))
             {
                 return;
             }
-
-            // SubTask creator can edit
-            if (subTask.AssignedById == currentUserId &&
-                subTask.AssignedByRole == currentUserRole)
-            {
-                return;
-            }
-
-            // Main Task Creator
-            if (task.AssignedById == currentUserId &&
-                task.AssignedByRole == currentUserRole)
-            {
-                return;
-            }
-
-            // Any assigned employee can edit
-            if (task.TaskAssignees.Any(x => x.EmployeeId == currentUserId))
-            {
-                return;
-            }
-
 
             throw new UnauthorizedAccessException(
                 "You are not authorized to edit this subtask.");
         }
+
+        public static void ValidateCreatePermission(
+            TaskEntity task,
+            int assignedToId,
+            int currentUserId,
+            RoleType currentUserRole)
+        {
+            if (HasParentTaskPermission(task, currentUserId, currentUserRole))
+            {
+                return;
+            }
+
+            throw new UnauthorizedAccessException(
+                "You are not authorized to create a subtask for this task.");
+        }
+
+        public static void ValidateDeletePermission(
+            SubTaskEntity subTask,
+            TaskEntity task,
+            int currentUserId,
+            RoleType currentUserRole)
+        {
+            if (HasManagePermission(subTask, task, currentUserId, currentUserRole))
+            {
+                return;
+            }
+
+            throw new UnauthorizedAccessException(
+                "You are not authorized to delete this subtask.");
+        }
+
+        private static bool HasManagePermission(
+            SubTaskEntity subTask,
+            TaskEntity task,
+            int currentUserId,
+            RoleType currentUserRole)
+        {
+            if (currentUserRole == RoleType.SuperAdmin)
+            {
+                return true;
+            }
+
+            if (subTask.AssignedById == currentUserId &&
+                subTask.AssignedByRole == currentUserRole)
+            {
+                return true;
+            }
+
+            if (IsEmployeeAssignee(subTask.AssignedToId, currentUserId, currentUserRole))
+            {
+                return true;
+            }
+
+            return HasParentTaskPermission(task, currentUserId, currentUserRole);
+        }
+
+        private static bool HasParentTaskPermission(
+            TaskEntity task,
+            int currentUserId,
+            RoleType currentUserRole)
+        {
+            if (currentUserRole == RoleType.SuperAdmin)
+            {
+                return true;
+            }
+
+            if (task.AssignedById == currentUserId &&
+                task.AssignedByRole == currentUserRole)
+            {
+                return true;
+            }
+
+            // The primary task assignee is stored directly on the task. Do not
+            // rely only on TaskAssignees, which contains additional assignees.
+            if (task.AssignedToId == currentUserId)
+            {
+                return true;
+            }
+
+            return currentUserRole != RoleType.SuperAdmin &&
+                task.TaskAssignees.Any(x => x.EmployeeId == currentUserId);
+        }
+
+        private static bool IsEmployeeAssignee(
+            int assignedToId,
+            int currentUserId,
+            RoleType currentUserRole)
+        {
+            return currentUserRole != RoleType.SuperAdmin &&
+                assignedToId == currentUserId;
+        }
+
 
 
     }

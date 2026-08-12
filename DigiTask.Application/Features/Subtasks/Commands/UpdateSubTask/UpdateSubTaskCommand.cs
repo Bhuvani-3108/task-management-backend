@@ -72,13 +72,19 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             var subTask =
                 await _subTaskRepository.GetByIdAsync(request.Id);
 
-            var task =
-           await _taskRepository.GetByIdAsync(subTask.TaskId);
+            if (subTask == null)
+                throw new KeyNotFoundException("SubTask not found.");
 
             SubTaskValidation.Validate(
                 request,
                 subTask,
                 _dateTimeProvider);
+
+            var task =
+           await _taskRepository.GetByIdAsync(subTask.TaskId);
+
+            if (task == null)
+                throw new KeyNotFoundException("Task not found.");
              
             SubTaskValidation.ValidateEditPermission(
                 subTask,
@@ -86,9 +92,11 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                 _currentUserService.UserId,
                 _currentUserService.Role);
 
-            if (task == null)
-                throw new KeyNotFoundException("Task not found.");
-
+            // Identity is populated by the controller from the authenticated
+            // request; never trust a client-supplied actor for authorization or
+            // activity attribution.
+            request.UpdatedById = _currentUserService.UserId;
+            request.UpdatedByRole = _currentUserService.Role;
             var currentUserId = request.UpdatedById;
 
             var updatedByName =
