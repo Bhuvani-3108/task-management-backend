@@ -1,0 +1,43 @@
+stages:
+  - deploy
+
+deploy_site:
+  stage: deploy
+  tags:
+    - tms
+  only:
+    - develop
+  variables:
+    DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  script:
+    - $csprojPath = (Get-ChildItem -Recurse -Filter *.csproj | Select-Object -First 1).FullName
+    - dotnet restore "$csprojPath"
+    - dotnet publish "$csprojPath" -c Release -o .\publish_output
+    - New-Item -Path "C:\inetpub\wwwroot\api.tms\app_offline.htm" -ItemType File -Force
+    - Start-Sleep -Seconds 3
+    - Get-ChildItem -Path "C:\inetpub\wwwroot\api.tms\*" -Exclude "uploads", "app_offline.htm" | Remove-Item -Recurse -Force
+    - Copy-Item -Path ".\publish_output\*" -Destination "C:\inetpub\wwwroot\api.tms\" -Recurse -Force
+    - Remove-Item -Path "C:\inetpub\wwwroot\api.tms\app_offline.htm" -Force
+  # script:
+  #   # 1. Find the path of the first .csproj file anywhere in the repository dynamically
+  #   - $csprojPath = (Get-ChildItem -Recurse -Filter *.csproj | Select-Object -First 1).FullName
+  #   - Write-Host "Found project file at -> $csprojPath"
+    
+  #   # 2. Restore dependencies and publish using the dynamically found path
+  #   - dotnet restore "$csprojPath"
+  #   - dotnet publish "$csprojPath" -c Release -o .\publish_output
+    
+  #   # 2. Stop the IIS Application Pool to prevent "file locked" errors during deployment
+  #   # Replace 'tms_pool' with your actual IIS App Pool name if it's different
+  #   - Import-Module WebAdministration
+  #   - Stop-WebAppPool -Name "tms"
+    
+  #   # 3. Wipe the old files inside your active IIS website folder
+  #   - Remove-Item -Path "C:\inetpub\wwwroot\api.tms\*" -Recurse -Force
+    
+  #   # 4. Copy the fresh compiled .NET binaries into IIS
+  #   - Copy-Item -Path ".\publish_output\*" -Destination "C:\inetpub\wwwroot\api.tms\" -Recurse -Force
+    
+  #   # 5. Restart the IIS Application Pool to bring the site back online
+  #   - Start-WebAppPool -Name "tms"
+    
