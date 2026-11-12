@@ -4,11 +4,13 @@ using DigiTask.Application.Common.Responses;
 using DigiTask.Application.Interfaces;
 using DigiTask.Infrastructure;
 using DigiTask.Infrastructure.Authorization;
+using DigiTask.Infrastructure.Data;
 using DigiTask.Infrastructure.Hubs;
 using DigiTask.Infrastructure.SeedData;
 using DigiTask.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -130,10 +132,12 @@ builder.Services.AddCors(options =>
     options.AddPolicy("CorsPolicy", policy =>
     {
         policy
-            .WithOrigins("http://localhost:5173")
-            .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowCredentials();
+        .WithOrigins(
+            "http://localhost:5173",
+            "http://192.168.1.64:5173")
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials();
     });
 });
 
@@ -147,8 +151,22 @@ app.MapHub<NotificationHub>("/notificationHub");
 
 using (var scope = app.Services.CreateScope())
 {
-    await ApplicationDbContextSeeder.SeedAsync(
-        scope.ServiceProvider);
+    try
+    {
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
+
+        await dbContext.Database.MigrateAsync();
+    }
+    catch (Exception exception)
+    {
+        app.Logger.LogCritical(
+            exception,
+            "Database migration failed. Application startup is stopping.");
+        throw;
+    }
+
+    await ApplicationDbContextSeeder.SeedAsync(scope.ServiceProvider);
 }
 
 if (app.Environment.IsDevelopment())

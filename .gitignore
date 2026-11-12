@@ -44,7 +44,6 @@ log.txt
 ############################################################
 # EF Core
 ############################################################
-**/Migrations/
 **/__EFMigrationsHistory/
 
 # Ignore tenant DBs created dynamically
