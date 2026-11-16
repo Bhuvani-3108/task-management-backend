@@ -1,4 +1,4 @@
-﻿
+
 using DigiTask.Application.Features.Employees.Commands.CreateEmployee;
 using DigiTask.Application.Features.Employees.Commands.UpdateEmployee;
 using DigiTask.Core.Enum;
@@ -115,7 +115,7 @@ namespace DigiTask.Application.Common.Validation
             if (!Enum.IsDefined(typeof(DesignationType), designation))
                 throw new ArgumentException("Invalid designation.");
 
-            if (!Enum.IsDefined(typeof(DepartmentType), department))
+            if ((int)department <= 0)
                 throw new ArgumentException("Invalid department.");
 
             if (gender.HasValue &&
@@ -129,10 +129,12 @@ namespace DigiTask.Application.Common.Validation
             DepartmentType department,
             DesignationType designation)
         {
-            if (!DepartmentDesignationMapping.Mapping.TryGetValue(department, out var designations) ||
-                !designations.Contains(designation))
+            if (DepartmentDesignationMapping.Mapping.TryGetValue(department, out var designations))
             {
-                throw new ArgumentException("Invalid Department and Designation combination.");
+                if (!designations.Contains(designation))
+                {
+                    throw new ArgumentException("Invalid Department and Designation combination.");
+                }
             }
         }
 

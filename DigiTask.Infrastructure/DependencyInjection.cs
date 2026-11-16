@@ -1,4 +1,4 @@
-﻿using DigiTask.Application.Interfaces;
+using DigiTask.Application.Interfaces;
 using DigiTask.Core.Options;
 using DigiTask.Infrastructure.Data;
 using DigiTask.Infrastructure.Services;
@@ -34,6 +34,8 @@ namespace DigiTask.Infrastructure
 
             services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
+            services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
+
             services.AddScoped<IAdminRepository, AdminRepository>();    
 
             services.AddScoped<IEmployeeRepository, EmployeeRepository>();
@@ -41,6 +43,8 @@ namespace DigiTask.Infrastructure
             //services.AddScoped<IRoleRepository, RoleRepository>();
 
             services.AddScoped<ITaskRepository, TaskRepository>();
+
+            services.AddScoped<IDepartmentRepository, DepartmentRepository>();
 
             //AddScoped<ISettingsRepository, SettingsRepository>();
             services.AddScoped<IRolePermissionRepository,RolePermissionRepository>();
@@ -73,6 +77,8 @@ namespace DigiTask.Infrastructure
                 configuration.GetSection("EmailSettings"));
 
             services.AddScoped<IEmailService, EmailService>();
+
+            services.AddScoped<IReportPdfService, ReportPdfService>();
 
             services.AddHostedService<NotificationCleanupService>();
 

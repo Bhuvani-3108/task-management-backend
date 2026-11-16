@@ -1,4 +1,4 @@
-﻿
+
 
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
@@ -18,6 +18,10 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetPerformance
 
         public PerformanceFilterType FilterType { get; set; }
             = PerformanceFilterType.Monthly;
+
+        public int? Month { get; set; }
+
+        public int? Year { get; set; }
     }
         
     public class GetEmployeePerformanceQueryHandler
@@ -57,7 +61,9 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetPerformance
 
             return await _taskRepository.GetEmployeePerformanceAsync(
                 department,
-                request.FilterType);
+                request.FilterType,
+                request.Month,
+                request.Year);
         }
     }
 }

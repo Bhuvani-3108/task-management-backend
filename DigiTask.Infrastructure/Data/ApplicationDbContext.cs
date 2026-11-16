@@ -1,4 +1,4 @@
-﻿using DigiTask.Core.Entities;
+using DigiTask.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace DigiTask.Infrastructure.Data
@@ -35,6 +35,10 @@ namespace DigiTask.Infrastructure.Data
         public DbSet<TaskActivityEntity> TaskActivities { get; set; }
 
         public DbSet<SubTaskActivityEntity> SubTaskActivityType { get; set; }
+
+        public DbSet<DepartmentEntity> Departments { get; set; }
+
+        public DbSet<PasswordResetTokenEntity> PasswordResetTokens { get; set; }
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -124,6 +128,15 @@ namespace DigiTask.Infrastructure.Data
             modelBuilder.Entity<NotificationEntity>()
                 .Property(x => x.UserRole)
                 .HasConversion<string>();
+
+            modelBuilder.Entity<PasswordResetTokenEntity>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Email).IsRequired().HasMaxLength(256);
+                entity.Property(e => e.Token).IsRequired().HasMaxLength(256);
+                entity.HasIndex(e => e.Email);
+                entity.HasIndex(e => e.Token);
+            });
 
         }
     }

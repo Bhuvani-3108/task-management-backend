@@ -1,5 +1,6 @@
 ﻿
 using DigiTask.Application.Interfaces;
+using DigiTask.Application.Common.Helpers;
 using DigiTask.Application.Common.Validation;
 using DigiTask.Core.Enum;
 using MediatR;
@@ -63,23 +64,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTaskStatus
             TaskValidation.ValidateEditPermission(task, _currentUserService.UserId, _currentUserService.Role);
             var oldStatus = task.Status;
 
-            if (request.Status == TaskStatusType.InProgress && task.StartedAt == null)
-            {
-                task.StartedAt = _dateTimeProvider.Now;
-            }
-
-            if (request.Status == TaskStatusType.Done)
-            {
-                task.CompletedAt = _dateTimeProvider.Now;
-
-                if (task.StartedAt != null)
-                {
-                    task.WorkedHours =
-                        (task.CompletedAt - task.StartedAt)?.TotalHours;
-                }
-            }
-
-            task.Status = request.Status;
+            TaskMetricsHelper.ApplyStatusTransition(task, request.Status, _dateTimeProvider.Now);
 
             if (oldStatus != request.Status)
             {

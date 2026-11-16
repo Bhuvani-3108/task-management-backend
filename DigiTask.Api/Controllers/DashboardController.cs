@@ -1,4 +1,4 @@
-﻿using DigiTask.Application.Common.Authorization;
+using DigiTask.Application.Common.Authorization;
 using DigiTask.Application.Common.Models;
 using DigiTask.Application.Common.Responses;
 using DigiTask.Application.DTOs;
@@ -56,7 +56,9 @@ namespace DigiTask.Api.Controllers
         [Permission("View Dashboard")]
         public async Task<ActionResult<ApiResponse<List<EmployeePerformanceDto>>>> GetPerformance(
             [FromQuery] DepartmentType? department,
-            [FromQuery] PerformanceFilterType filterType = PerformanceFilterType.Monthly)
+            [FromQuery] PerformanceFilterType filterType = PerformanceFilterType.Monthly,
+            [FromQuery] int? month = null,
+            [FromQuery] int? year = null)
     {
         var role = Enum.Parse<RoleType>(
             User.FindFirst(ClaimTypes.Role)!.Value);
@@ -79,12 +81,40 @@ namespace DigiTask.Api.Controllers
                 EmployeeId = employeeId,
                 Role = role,
                 Department = department,
-                FilterType = filterType
+                FilterType = filterType,
+                Month = month,
+                Year = year
             });
 
         return Ok(ApiResponse<List<EmployeePerformanceDto>>
             .SuccessResponse(result));
     }
+
+        [HttpGet("performance-filters")]
+        [Permission("View Dashboard")]
+        public ActionResult<ApiResponse<List<object>>> GetPerformanceFilters()
+        {
+            var filters = new List<object>
+            {
+                new { label = "Today", value = "Today" },
+                new { label = "This Week", value = "Weekly" },
+                new { label = "Month", value = "Monthly" },
+                new { label = "January", value = "January", month = 1 },
+                new { label = "February", value = "February", month = 2 },
+                new { label = "March", value = "March", month = 3 },
+                new { label = "April", value = "April", month = 4 },
+                new { label = "May", value = "May", month = 5 },
+                new { label = "June", value = "June", month = 6 },
+                new { label = "July", value = "July", month = 7 },
+                new { label = "August", value = "August", month = 8 },
+                new { label = "September", value = "September", month = 9 },
+                new { label = "October", value = "October", month = 10 },
+                new { label = "November", value = "November", month = 11 },
+                new { label = "December", value = "December", month = 12 }
+            };
+
+            return Ok(ApiResponse<List<object>>.SuccessResponse(filters));
+        }
 
         [HttpGet("recent-tasks")]
         [Permission("View Dashboard")]

@@ -1,4 +1,5 @@
 ﻿
+using DigiTask.Application.Common.Helpers;
 using DigiTask.Application.Common.Validation;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
@@ -259,7 +260,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                         CreatedAt = _dateTimeProvider.Now
                     });
 
-                    task.Status = request.Status.Value;
+                    TaskMetricsHelper.ApplyStatusTransition(task, request.Status.Value, _dateTimeProvider.Now);
 
                     foreach (var assignee in task.TaskAssignees)
                     {

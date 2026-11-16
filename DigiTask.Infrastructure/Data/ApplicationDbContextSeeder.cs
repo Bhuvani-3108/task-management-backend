@@ -12,6 +12,8 @@ namespace DigiTask.Infrastructure.SeedData
 
             await DefaultRoleSeeder.SeedAsync(context);
 
+            await DepartmentSeeder.SeedAsync(context);
+
             await PermissionSeeder.SeedAsync(context);
 
             await RolePermissionSeeder.SeedAsync(context);

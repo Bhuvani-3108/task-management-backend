@@ -1,4 +1,4 @@
-﻿namespace DigiTask.Application.Interfaces
+namespace DigiTask.Application.Interfaces
 {
     public interface IEmailService
     {
@@ -24,6 +24,12 @@
             string newStatus,
             string taskUrl,
             string updateMessage);
+
+        Task SendPasswordResetLinkEmailAsync(
+            string toEmail,
+            string userName,
+            string resetLink,
+            int expiryMinutes);
     }
 
 }

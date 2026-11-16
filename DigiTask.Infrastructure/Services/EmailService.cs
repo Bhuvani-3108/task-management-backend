@@ -1,4 +1,4 @@
-﻿using DigiTask.Application.Interfaces;
+using DigiTask.Application.Interfaces;
 using DigiTask.Infrastructure.Helpers;
 using DigiTask.Infrastructure.Settings;
 using MailKit.Net.Smtp;
@@ -38,6 +38,10 @@ namespace DigiTask.Infrastructure.Services
             };
 
             using var smtp = new SmtpClient();
+
+            // Bypass SSL certificate validation errors (e.g. self-signed certs, antivirus inspection, proxy)
+            smtp.ServerCertificateValidationCallback = (s, c, h, e) => true;
+            smtp.CheckCertificateRevocation = false;
 
             await smtp.ConnectAsync(
                 _emailSettings.Host,
@@ -96,6 +100,23 @@ namespace DigiTask.Infrastructure.Services
             await SendEmailAsync(
                 toEmail,
                 $"{title} Status Updated",
+                body);
+        }
+
+        public async Task SendPasswordResetLinkEmailAsync(
+            string toEmail,
+            string userName,
+            string resetLink,
+            int expiryMinutes)
+        {
+            var body = EmailTemplateHelper.GetPasswordResetLinkTemplate(
+                userName,
+                resetLink,
+                expiryMinutes);
+
+            await SendEmailAsync(
+                toEmail,
+                "DigiTask - Reset Your Password",
                 body);
         }
 

@@ -1,4 +1,4 @@
-﻿using DigiTask.Core.Entities;
+using DigiTask.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using DigiTask.Application.Interfaces;
 using DigiTask.Infrastructure.Data;
@@ -25,6 +25,20 @@ namespace DigiTask.Infrastructure.Repositories
             return await _context.RefreshTokens
 
                 .FirstOrDefaultAsync(x => x.Token == token);
+        }
+
+        public async Task RevokeAllForUserAsync(int userId, DigiTask.Core.Enum.RoleType role)
+        {
+            var tokens = await _context.RefreshTokens
+                .Where(x => x.UserId == userId && x.Role == role && !x.IsRevoked)
+                .ToListAsync();
+
+            foreach (var token in tokens)
+            {
+                token.IsRevoked = true;
+            }
+
+            await _context.SaveChangesAsync();
         }
 
         public async Task SaveChangesAsync()

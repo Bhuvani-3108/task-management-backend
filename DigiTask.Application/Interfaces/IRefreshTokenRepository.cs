@@ -1,4 +1,5 @@
-﻿using DigiTask.Core.Entities;
+using DigiTask.Core.Entities;
+using DigiTask.Core.Enum;
 using System.Threading.Tasks;
 
 namespace DigiTask.Application.Interfaces
@@ -7,6 +8,7 @@ namespace DigiTask.Application.Interfaces
     {
         Task AddAsync(RefreshTokenEntity token);
         Task<RefreshTokenEntity?> GetByTokenAsync(string token);
+        Task RevokeAllForUserAsync(int userId, RoleType role);
         Task SaveChangesAsync();
     }
 }
