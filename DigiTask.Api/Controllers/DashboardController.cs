@@ -56,39 +56,47 @@ namespace DigiTask.Api.Controllers
         [Permission("View Dashboard")]
         public async Task<ActionResult<ApiResponse<List<EmployeePerformanceDto>>>> GetPerformance(
             [FromQuery] DepartmentType? department,
+            [FromQuery] int? employeeId = null,
             [FromQuery] PerformanceFilterType filterType = PerformanceFilterType.Monthly,
             [FromQuery] int? month = null,
-            [FromQuery] int? year = null)
-    {
-        var role = Enum.Parse<RoleType>(
-            User.FindFirst(ClaimTypes.Role)!.Value);
-
-        int employeeId = 0;
-
-        if (role == RoleType.SuperAdmin)
+            [FromQuery] int? year = null,
+            [FromQuery] DateTime? startDate = null,
+            [FromQuery] DateTime? endDate = null,
+            [FromQuery] string? period = null)
         {
-            employeeId = 0;
-        }
-        else
-        {
-            employeeId = int.Parse(
-                User.FindFirst("EmployeeId")!.Value);
-        }
+            var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value ?? User.FindFirst("role")?.Value;
+            var role = !string.IsNullOrEmpty(roleClaim) && Enum.TryParse<RoleType>(roleClaim, true, out var parsedRole)
+                ? parsedRole
+                : RoleType.Employee;
 
-        var result = await _mediator.Send(
-            new GetEmployeePerformanceQuery
+            int currentUserId = 0;
+            if (role != RoleType.SuperAdmin)
             {
-                EmployeeId = employeeId,
-                Role = role,
-                Department = department,
-                FilterType = filterType,
-                Month = month,
-                Year = year
-            });
+                var empIdClaim = User.FindFirst("EmployeeId")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (!string.IsNullOrEmpty(empIdClaim) && int.TryParse(empIdClaim, out int parsedId))
+                {
+                    currentUserId = parsedId;
+                }
+            }
 
-        return Ok(ApiResponse<List<EmployeePerformanceDto>>
-            .SuccessResponse(result));
-    }
+            var result = await _mediator.Send(
+                new GetEmployeePerformanceQuery
+                {
+                    CurrentUserId = currentUserId,
+                    CurrentUserRole = role,
+                    Department = department,
+                    TargetEmployeeId = employeeId,
+                    FilterType = filterType,
+                    Month = month,
+                    Year = year,
+                    StartDate = startDate,
+                    EndDate = endDate,
+                    Period = period
+                });
+
+            return Ok(ApiResponse<List<EmployeePerformanceDto>>
+                .SuccessResponse(result));
+        }
 
         [HttpGet("performance-filters")]
         [Permission("View Dashboard")]
@@ -96,9 +104,14 @@ namespace DigiTask.Api.Controllers
         {
             var filters = new List<object>
             {
-                new { label = "Today", value = "Today" },
-                new { label = "This Week", value = "Weekly" },
-                new { label = "Month", value = "Monthly" },
+                new { label = "Custom Range", value = "Custom", period = "custom" },
+                new { label = "This Month", value = "Monthly", period = "this_month" },
+                new { label = "Previous Month", value = "PrevMonth", period = "prev_month" },
+                new { label = "Last 6 Months", value = "Last6Months", period = "last_6_months" },
+                new { label = "Year Wise", value = "YearWise", period = "year_wise" },
+                new { label = "This Week", value = "Weekly", period = "this_week" },
+                new { label = "Today", value = "Today", period = "today" },
+                new { label = "All Time", value = "All", period = "all" },
                 new { label = "January", value = "January", month = 1 },
                 new { label = "February", value = "February", month = 2 },
                 new { label = "March", value = "March", month = 3 },
@@ -119,32 +132,36 @@ namespace DigiTask.Api.Controllers
         [HttpGet("recent-tasks")]
         [Permission("View Dashboard")]
         public async Task<ActionResult<ApiResponse<List<RecentTaskDto>>>> GetRecentTasks(
-    [FromQuery] DepartmentType? department,
-    [FromQuery] int? assigneeId)
+            [FromQuery] DepartmentType? department,
+            [FromQuery] int? assigneeId)
         {
-            var role = Enum.Parse<RoleType>(
-                User.FindFirst(ClaimTypes.Role)!.Value);
+            var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value ?? User.FindFirst("role")?.Value;
+            var role = !string.IsNullOrEmpty(roleClaim) && Enum.TryParse<RoleType>(roleClaim, true, out var parsedRole)
+                ? parsedRole
+                : RoleType.Employee;
 
             int employeeId = 0;
 
-            if (role == RoleType.SuperAdmin)
+            if (role != RoleType.SuperAdmin)
             {
-                employeeId = 0;
-            }
-            else
-            {
-                employeeId = int.Parse(
-                    User.FindFirst("EmployeeId")!.Value);
+                var empIdClaim = User.FindFirst("EmployeeId")?.Value 
+                    ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
+                    ?? User.FindFirst("sub")?.Value;
+
+                if (!string.IsNullOrEmpty(empIdClaim) && int.TryParse(empIdClaim, out int parsedId))
+                {
+                    employeeId = parsedId;
+                }
             }
 
             var result = await _mediator.Send(
-             new GetRecentTasksQuery
-             {
-                 EmployeeId = employeeId,
-                 Role = role,
-                 Department = department,
-                 AssigneeId = assigneeId
-             });
+                new GetRecentTasksQuery
+                {
+                    EmployeeId = employeeId,
+                    Role = role,
+                    Department = department,
+                    AssigneeId = assigneeId
+                });
 
             return Ok(ApiResponse<List<RecentTaskDto>>
                 .SuccessResponse(result));

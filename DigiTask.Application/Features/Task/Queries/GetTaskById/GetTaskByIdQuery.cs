@@ -1,4 +1,5 @@
-﻿using DigiTask.Application.DTOs;
+using DigiTask.Application.Common.Helpers;
+using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
 using MediatR;
 
@@ -111,9 +112,8 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTaskById
                     CreatedAt = st.CreatedAt,
                     StartedAt = st.StartedAt,
                     CompletedAt = st.CompletedAt,
-                    WorkedTime = st.StartedAt.HasValue && st.CompletedAt.HasValue
-                        ? (st.CompletedAt.Value - st.StartedAt.Value).ToString(@"hh\:mm\:ss")
-                        : null,
+                    WorkedTime = TaskMetricsHelper.GetWorkingHours(st),
+                    WorkingHours = TaskMetricsHelper.GetWorkingHours(st),
                     Activities = subTaskActivities
                 });
             }
@@ -144,12 +144,8 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTaskById
                 StartedAt = task.StartedAt,
                 CompletedAt = task.CompletedAt,
 
-                WorkedTime =
-                    task.StartedAt.HasValue &&
-                    task.CompletedAt.HasValue
-                        ? (task.CompletedAt.Value - task.StartedAt.Value)
-                            .ToString(@"hh\:mm\:ss")
-        : null,
+                WorkedTime = TaskMetricsHelper.GetWorkingHours(task),
+                WorkingHours = TaskMetricsHelper.GetWorkingHours(task),
 
                 Attachments = task.Attachments
                     .Select(x => new TaskAttachmentDto

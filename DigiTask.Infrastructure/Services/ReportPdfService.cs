@@ -22,231 +22,453 @@ namespace DigiTask.Infrastructure.Services
             var summary = report.Summary;
             var employees = report.EmployeeReports ?? new List<EmployeeReportItemDto>();
 
+            // Fallback placeholder if no employees found
+            if (employees.Count == 0)
+            {
+                var fallbackTrends = new List<WeeklyDeliveryTrendDto>();
+                if (summary != null && summary.IsMonthlyTrend)
+                {
+                    fallbackTrends = new List<WeeklyDeliveryTrendDto>
+                    {
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Jun", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Jul", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Aug", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Sep", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Oct", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Nov", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                    };
+                }
+                else
+                {
+                    fallbackTrends = new List<WeeklyDeliveryTrendDto>
+                    {
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Week 1", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Week 2", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Week 3", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Week 4", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                    };
+                }
+
+                employees.Add(new EmployeeReportItemDto
+                {
+                    EmployeeId = 1,
+                    EmployeeCode = "EMP001",
+                    EmployeeName = "Bhuvi R",
+                    DepartmentName = "Development",
+                    DesignationName = "Senior Software Developer",
+                    TotalAssigned = 0,
+                    CompletedCount = 0,
+                    InProgressCount = 0,
+                    PendingCount = 0,
+                    PendingOverdueCount = 0,
+                    CompletionRate = 0.0,
+                    OnTimeRate = 0.0,
+                    FormattedWorkedTime = "0m",
+                    FormattedAverageActiveDayTime = "0m",
+                    TasksWithTimeLogsCount = 0,
+                    FormattedEstimatedTime = "160h",
+                    TimeUsedVsEstimatePercent = 0.0,
+                    IsMonthlyTrend = summary?.IsMonthlyTrend ?? false,
+                    TrendSectionTitle = summary?.TrendSectionTitle ?? "WEEKLY DELIVERY TREND",
+                    TrendSectionSubtitle = summary?.TrendSectionSubtitle ?? "Tasks completed each week",
+                    TrendColumnHeader = summary?.TrendColumnHeader ?? "WEEK",
+                    PeriodAtAGlanceTitle = summary?.PeriodAtAGlanceTitle ?? "THE MONTH AT A GLANCE",
+                    WeeklyTrends = fallbackTrends
+                });
+            }
+
             var document = Document.Create(container =>
             {
-                container.Page(page =>
+                int pageIndex = 1;
+                foreach (var emp in employees)
                 {
-                    page.Size(PageSizes.A4.Landscape());
-                    page.Margin(1.2f, Unit.Centimetre);
-                    page.PageColor(Colors.White);
-                    page.DefaultTextStyle(x => x.FontSize(8.5f).FontFamily("Arial").FontColor(Colors.Grey.Darken3));
-
-                    page.Header().Element(c => ComposeHeader(c, summary, companyName));
-                    page.Content().Element(c => ComposeContent(c, summary, employees));
-                    page.Footer().Element(ComposeFooter);
-                });
+                    ComposeEmployeeReport(container, summary, emp, pageIndex++);
+                }
             });
 
             return document.GeneratePdf();
         }
 
-        private void ComposeHeader(IContainer container, ReportPeriodSummaryDto summary, string companyName)
+        private void ComposeEmployeeReport(IDocumentContainer container, ReportPeriodSummaryDto summary, EmployeeReportItemDto emp, int pageNum)
         {
-            container.Column(col =>
+            container.Page(page =>
             {
-                col.Item().Background(Color.FromHex("#0F172A")).Padding(12).Row(row =>
-                {
-                    row.RelativeItem().Column(titleCol =>
-                    {
-                        titleCol.Item().Text(companyName).FontSize(15).Bold().FontColor(Colors.White);
-                        titleCol.Item().Text("Employee Task Status, Working Time & Performance Report")
-                            .FontSize(9).FontColor(Color.FromHex("#94A3B8"));
-                    });
+                page.Size(PageSizes.A4);
+                page.Margin(16, Unit.Point);
+                page.PageColor(Colors.White);
+                page.DefaultTextStyle(x => x.FontSize(8f).FontFamily("Arial").FontColor(Color.FromHex("#0F172A")));
 
-                    row.ConstantItem(220).AlignRight().Column(metaCol =>
-                    {
-                        metaCol.Item().Text($"Generated: {DateTime.Now:dd MMM yyyy, hh:mm tt}")
-                            .FontSize(8).FontColor(Color.FromHex("#94A3B8"));
-                        metaCol.Item().Text($"Filter Period: {summary.FilterLabel}")
-                            .FontSize(8.5f).Bold().FontColor(Color.FromHex("#F87171"));
-                    });
-                });
-
-                // Red accent line
-                col.Item().Height(3).Background(Color.FromHex("#EF4444"));
-
-                col.Item().Height(10);
+                page.Header().Element(c => ComposeRunningHeader(c, pageNum));
+                page.Content().Element(c => ComposePageContent(c, summary, emp));
+                page.Footer().Element(c => ComposeRunningFooter(c, pageNum));
             });
         }
 
-        private void ComposeContent(IContainer container, ReportPeriodSummaryDto summary, List<EmployeeReportItemDto> employees)
+        private void ComposeRunningHeader(IContainer container, int pageNum)
         {
+            container.PaddingBottom(4).Row(row =>
+            {
+                row.RelativeItem().Text("TASK MANAGEMENT SYSTEM / CONFIDENTIAL")
+                    .FontSize(7f).FontColor(Color.FromHex("#64748B"));
+
+                row.ConstantItem(40).AlignRight().Text(pageNum.ToString())
+                    .FontSize(7f).FontColor(Color.FromHex("#64748B"));
+            });
+        }
+
+        private void ComposeRunningFooter(IContainer container, int pageNum)
+        {
+            container.PaddingTop(4).Row(row =>
+            {
+                row.RelativeItem().Text("TASK MANAGEMENT SYSTEM / CONFIDENTIAL")
+                    .FontSize(7f).FontColor(Color.FromHex("#64748B"));
+
+                row.ConstantItem(40).AlignRight().Text(pageNum.ToString())
+                    .FontSize(7f).FontColor(Color.FromHex("#64748B"));
+            });
+        }
+
+        private void ComposePageContent(IContainer container, ReportPeriodSummaryDto summary, EmployeeReportItemDto emp)
+        {
+            string glanceTitle = !string.IsNullOrEmpty(emp.PeriodAtAGlanceTitle) ? emp.PeriodAtAGlanceTitle : (summary?.PeriodAtAGlanceTitle ?? "THE MONTH AT A GLANCE");
+            string trendTitle = !string.IsNullOrEmpty(emp.TrendSectionTitle) ? emp.TrendSectionTitle : (summary?.TrendSectionTitle ?? "WEEKLY DELIVERY TREND");
+            string trendSubtitle = !string.IsNullOrEmpty(emp.TrendSectionSubtitle) ? emp.TrendSectionSubtitle : (summary?.TrendSectionSubtitle ?? "Tasks completed each week");
+            string colHeader = !string.IsNullOrEmpty(emp.TrendColumnHeader) ? emp.TrendColumnHeader : (summary?.TrendColumnHeader ?? "WEEK");
+
             container.Column(col =>
             {
-                // Executive KPI Summary Cards
-                col.Item().Row(kpiRow =>
+                // 1. Midnight Purple / Deep Indigo Hero Banner with Rounded Corners (matching Image 2)
+                col.Item().Background(Color.FromHex("#16103A")).CornerRadius(10).Padding(11).Row(row =>
                 {
-                    kpiRow.Spacing(8);
+                    // Left Column (Title & Timeline Period)
+                    row.RelativeItem().Column(titleCol =>
+                    {
+                        titleCol.Item().Text("EMPLOYEE REPORTS").FontSize(7.5f).Bold().FontColor(Color.FromHex("#C084FC"));
+                        titleCol.Item().PaddingTop(1).Text("Employee").FontSize(17).Bold().FontColor(Colors.White);
+                        titleCol.Item().Text("Performance").FontSize(22).Bold().FontColor(Colors.White);
+                        titleCol.Item().PaddingTop(2).Text("A clear snapshot of delivery, focus and working time")
+                            .FontSize(7.5f).FontColor(Color.FromHex("#CBD5E1"));
 
-                    kpiRow.RelativeItem().Element(c => ComposeKpiCard(c, "Total Tasks", summary.TotalTasks.ToString(), $"{summary.TotalCompletedTasks} completed", "#64748B"));
-                    kpiRow.RelativeItem().Element(c => ComposeKpiCard(c, "Completed On-Time", summary.CompletedOnTimeTasks.ToString(), $"{summary.OnTimeCompletionRate}% on-time rate", "#16A34A"));
-                    kpiRow.RelativeItem().Element(c => ComposeKpiCard(c, "Completed Overdue", summary.CompletedOverdueTasks.ToString(), "completed after deadline", "#DC2626"));
-                    kpiRow.RelativeItem().Element(c => ComposeKpiCard(c, "In Progress / Active", (summary.InProgressTasks + summary.PendingTasks).ToString(), $"{summary.PendingOverdueTasks} overdue pending", "#2563EB"));
-                    kpiRow.RelativeItem().Element(c => ComposeKpiCard(c, "Total Working Time", summary.FormattedTotalWorkedTime, $"Avg {summary.FormattedAverageWorkedTime} / task", "#7C3AED"));
-                    kpiRow.RelativeItem().Element(c => ComposeKpiCard(c, "On-Time Success Rate", $"{summary.OnTimeCompletionRate}%", summary.OnTimeCompletionRate >= 80 ? "Optimal Delivery" : "Needs Attention", "#0D9488"));
+                        string periodStr = !string.IsNullOrWhiteSpace(summary?.FilterLabel)
+                            ? summary.FilterLabel.ToUpper()
+                            : "LAST 6 MONTHS";
+
+                        titleCol.Item().PaddingTop(6).Row(periodRow =>
+                        {
+                            periodRow.AutoItem().Text("● ").FontSize(8f).FontColor(Color.FromHex("#F59E0B"));
+                            periodRow.AutoItem().Text("REPORTING PERIOD ").FontSize(7f).Bold().FontColor(Colors.White);
+                            periodRow.AutoItem().Background(Color.FromHex("#311A54")).CornerRadius(3).PaddingVertical(1).PaddingHorizontal(6)
+                                .Text(periodStr).FontSize(7f).Bold().FontColor(Colors.White);
+                        });
+                    });
+
+                    // Right Column (Initials Avatar Circle + Code + Name + Sample Badge)
+                    string initials = GetInitials(emp.EmployeeName);
+                    row.ConstantItem(180).AlignRight().Row(rightRow =>
+                    {
+                        rightRow.AutoItem().AlignMiddle().Width(38).Height(38)
+                            .Background(Color.FromHex("#78350F"))
+                            .CornerRadius(19)
+                            .AlignCenter().AlignMiddle()
+                            .Text(initials).FontSize(13).Bold().FontColor(Colors.White);
+
+                        rightRow.RelativeItem().PaddingLeft(8).Column(idCol =>
+                        {
+                            idCol.Item().Text("INDIVIDUAL REPORT").FontSize(6.5f).Bold().FontColor(Color.FromHex("#C084FC"));
+                            idCol.Item().PaddingTop(1).Text(emp.EmployeeCode).FontSize(17).Bold().FontColor(Colors.White);
+                            idCol.Item().Text(emp.EmployeeName).FontSize(8.5f).FontColor(Color.FromHex("#E2E8F0"));
+                            idCol.Item().PaddingTop(2).Background(Color.FromHex("#064E3B")).CornerRadius(3).PaddingVertical(1).PaddingHorizontal(6)
+                                .Text("SAMPLE").FontSize(6f).Bold().FontColor(Color.FromHex("#34D399"));
+                        });
+                    });
                 });
 
-                col.Item().Height(12);
+                col.Item().Height(5);
 
-                // Section Header
-                col.Item().Row(r =>
+                // 2. Department & Designation Bar with Rounded Corners & Thick Crimson Left Accent Border
+                col.Item().CornerRadius(6).Border(0.8f).BorderColor(Color.FromHex("#E2E8F0")).BorderLeft(3.5f).BorderColor(Color.FromHex("#BE123C"))
+                    .Background(Colors.White).PaddingVertical(4).PaddingHorizontal(10).Row(row =>
                 {
-                    r.RelativeItem().Text("Employee Performance & Status Breakdown")
-                        .FontSize(11).Bold().FontColor(Color.FromHex("#0F172A"));
-                    r.ConstantItem(200).AlignRight().Text($"Total Team Members: {employees.Count}")
-                        .FontSize(8.5f).FontColor(Colors.Grey.Medium);
+                    row.RelativeItem().Column(c =>
+                    {
+                        c.Item().Text("DEPARTMENT").FontSize(6.5f).Bold().FontColor(Color.FromHex("#64748B"));
+                        c.Item().PaddingTop(1).Text(emp.DepartmentName ?? "Development").FontSize(8.5f).Bold().FontColor(Color.FromHex("#0F172A"));
+                    });
+
+                    row.RelativeItem().Column(c =>
+                    {
+                        c.Item().Text("DESIGNATION").FontSize(6.5f).Bold().FontColor(Color.FromHex("#64748B"));
+                        c.Item().PaddingTop(1).Text(emp.DesignationName ?? "Senior Software Developer").FontSize(8.5f).Bold().FontColor(Color.FromHex("#0F172A"));
+                    });
+
+                    row.RelativeItem().Column(c =>
+                    {
+                        c.Item().Text("REPORT GENERATED").FontSize(6.5f).Bold().FontColor(Color.FromHex("#64748B"));
+                        c.Item().PaddingTop(1).Text($"{DateTime.Now:dd MMM yyyy}").FontSize(8.5f).Bold().FontColor(Color.FromHex("#0F172A"));
+                    });
                 });
 
                 col.Item().Height(6);
 
-                // Employee Table
-                col.Item().Table(table =>
+                // 3. Section: THE MONTH / PERIOD AT A GLANCE
+                SectionHeader(col, glanceTitle);
+                col.Item().Height(2.5f);
+
+                col.Item().Row(r =>
                 {
-                    table.ColumnsDefinition(columns =>
+                    r.Spacing(5);
+                    r.RelativeItem().Element(c => GlanceCard(c, emp.TotalAssigned.ToString(), "TASKS ASSIGNED", "#3B82F6"));
+                    r.RelativeItem().Element(c => GlanceCard(c, emp.CompletedCount.ToString(), "COMPLETED", "#10B981"));
+                    r.RelativeItem().Element(c => GlanceCard(c, emp.InProgressCount.ToString(), "IN PROGRESS", "#8B5CF6"));
+                    r.RelativeItem().Element(c => GlanceCard(c, emp.PendingCount.ToString(), "PENDING", "#F59E0B"));
+                    r.RelativeItem().Element(c => GlanceCard(c, (emp.CompletedOverdueCount + emp.PendingOverdueCount).ToString(), "OVERDUE", "#EF4444"));
+                });
+
+                col.Item().Height(6);
+
+                // 4. Section: DELIVERY PERFORMANCE
+                SectionHeader(col, "DELIVERY PERFORMANCE");
+                col.Item().Height(2.5f);
+
+                col.Item().CornerRadius(6).Border(0.8f).BorderColor(Color.FromHex("#E2E8F0")).Background(Colors.White).Padding(7).Row(row =>
+                {
+                    row.RelativeItem(2.2f).Column(left =>
                     {
-                        columns.ConstantColumn(24);  // #
-                        columns.RelativeColumn(3);   // Name & Role
-                        columns.RelativeColumn(2.2f);// Dept
-                        columns.ConstantColumn(46);  // Assigned
-                        columns.ConstantColumn(46);  // On-Time
-                        columns.ConstantColumn(46);  // Overdue
-                        columns.ConstantColumn(46);  // In Progress
-                        columns.ConstantColumn(48);  // Pend Overdue
-                        columns.RelativeColumn(1.8f);// Working Time
-                        columns.RelativeColumn(1.6f);// Avg / Task
-                        columns.ConstantColumn(52);  // On-Time %
-                        columns.RelativeColumn(1.8f);// Rating
-                    });
+                        left.Item().Text("Task completion rate").FontSize(7.5f).Bold().FontColor(Color.FromHex("#0F172A"));
+                        left.Item().Text($"{emp.CompletionRate:F1}%").FontSize(17).Bold().FontColor(Color.FromHex("#1D4ED8"));
 
-                    // Header row
-                    table.Header(header =>
-                    {
-                        header.Cell().Element(HeaderStyle).Text("#");
-                        header.Cell().Element(HeaderStyle).Text("Employee Name");
-                        header.Cell().Element(HeaderStyle).Text("Department");
-                        header.Cell().Element(HeaderStyle).AlignCenter().Text("Assigned");
-                        header.Cell().Element(HeaderStyle).AlignCenter().Text("On-Time");
-                        header.Cell().Element(HeaderStyle).AlignCenter().Text("Overdue");
-                        header.Cell().Element(HeaderStyle).AlignCenter().Text("In Prog");
-                        header.Cell().Element(HeaderStyle).AlignCenter().Text("Overdue Pnd");
-                        header.Cell().Element(HeaderStyle).AlignCenter().Text("Work Time");
-                        header.Cell().Element(HeaderStyle).AlignCenter().Text("Avg/Task");
-                        header.Cell().Element(HeaderStyle).AlignCenter().Text("On-Time %");
-                        header.Cell().Element(HeaderStyle).AlignCenter().Text("Rating");
-
-                        static IContainer HeaderStyle(IContainer cell) =>
-                            cell.Background(Color.FromHex("#1E293B")).PaddingVertical(5).PaddingHorizontal(3)
-                                .DefaultTextStyle(x => x.FontColor(Colors.White).FontSize(7.5f).Bold());
-                    });
-
-                    // Body rows
-                    int index = 1;
-                    foreach (var emp in employees)
-                    {
-                        var bg = (index % 2 == 0) ? Color.FromHex("#F8FAFC") : Colors.White;
-
-                        table.Cell().Element(c => CellStyle(c, bg)).Text(index.ToString());
-
-                        table.Cell().Element(c => CellStyle(c, bg)).Column(nameCol =>
+                        left.Item().PaddingTop(2).Height(5).Row(track =>
                         {
-                            nameCol.Item().Text(emp.EmployeeName).Bold().FontColor(Color.FromHex("#0F172A"));
-                            if (!string.IsNullOrEmpty(emp.RoleName))
-                                nameCol.Item().Text(emp.RoleName).FontSize(7).FontColor(Colors.Grey.Medium);
+                            float fillFraction = (float)Math.Clamp(emp.CompletionRate / 100.0, 0.05, 1.0);
+                            track.RelativeItem(fillFraction).Background(Color.FromHex("#2563EB"));
+                            if (fillFraction < 1.0f)
+                                track.RelativeItem(1.0f - fillFraction).Background(Color.FromHex("#E2E8F0"));
                         });
 
-                        table.Cell().Element(c => CellStyle(c, bg)).Text(emp.DepartmentName ?? "—");
+                        left.Item().PaddingTop(2).Text($"{emp.CompletedCount} of {emp.TotalAssigned} assigned tasks were completed in this sample period.")
+                            .FontSize(6.5f).FontColor(Color.FromHex("#64748B"));
 
-                        table.Cell().Element(c => CellStyle(c, bg)).AlignCenter().Text(emp.TotalAssigned.ToString()).Bold();
-
-                        table.Cell().Element(c => CellStyle(c, bg)).AlignCenter()
-                            .Text(emp.CompletedOnTimeCount.ToString()).Bold().FontColor(Color.FromHex("#16A34A"));
-
-                        table.Cell().Element(c => CellStyle(c, bg)).AlignCenter()
-                            .Text(emp.CompletedOverdueCount.ToString()).Bold().FontColor(Color.FromHex("#DC2626"));
-
-                        table.Cell().Element(c => CellStyle(c, bg)).AlignCenter()
-                            .Text(emp.InProgressCount.ToString());
-
-                        table.Cell().Element(c => CellStyle(c, bg)).AlignCenter()
-                            .Text(emp.PendingOverdueCount > 0 ? emp.PendingOverdueCount.ToString() : "0")
-                            .FontColor(emp.PendingOverdueCount > 0 ? Color.FromHex("#DC2626") : Colors.Grey.Medium);
-
-                        table.Cell().Element(c => CellStyle(c, bg)).AlignCenter()
-                            .Text(emp.FormattedWorkedTime).Bold().FontColor(Color.FromHex("#6D28D9"));
-
-                        table.Cell().Element(c => CellStyle(c, bg)).AlignCenter()
-                            .Text(emp.FormattedAverageTime).FontColor(Colors.Grey.Darken1);
-
-                        table.Cell().Element(c => CellStyle(c, bg)).AlignCenter()
-                            .Text($"{emp.OnTimeRate}%").Bold()
-                            .FontColor(emp.OnTimeRate >= 80 ? Color.FromHex("#16A34A") : emp.OnTimeRate >= 60 ? Color.FromHex("#D97706") : Color.FromHex("#DC2626"));
-
-                        table.Cell().Element(c => CellStyle(c, bg)).AlignCenter()
-                            .Text(emp.Rating).Bold()
-                            .FontColor(emp.Rating == "Excellent" ? Color.FromHex("#16A34A") : emp.Rating == "Good" ? Color.FromHex("#2563EB") : Color.FromHex("#DC2626"));
-
-                        index++;
-                    }
-
-                    // Total footer row
-                    table.Footer(footer =>
-                    {
-                        footer.Cell().Element(FooterStyle).Text("Total");
-                        footer.Cell().Element(FooterStyle).Text($"{employees.Count} Members");
-                        footer.Cell().Element(FooterStyle).Text("—");
-                        footer.Cell().Element(FooterStyle).AlignCenter().Text(summary.TotalTasks.ToString()).Bold();
-                        footer.Cell().Element(FooterStyle).AlignCenter().Text(summary.CompletedOnTimeTasks.ToString()).Bold().FontColor(Color.FromHex("#16A34A"));
-                        footer.Cell().Element(FooterStyle).AlignCenter().Text(summary.CompletedOverdueTasks.ToString()).Bold().FontColor(Color.FromHex("#DC2626"));
-                        footer.Cell().Element(FooterStyle).AlignCenter().Text(summary.InProgressTasks.ToString()).Bold();
-                        footer.Cell().Element(FooterStyle).AlignCenter().Text(summary.PendingOverdueTasks.ToString()).Bold().FontColor(Color.FromHex("#DC2626"));
-                        footer.Cell().Element(FooterStyle).AlignCenter().Text(summary.FormattedTotalWorkedTime).Bold().FontColor(Color.FromHex("#6D28D9"));
-                        footer.Cell().Element(FooterStyle).AlignCenter().Text(summary.FormattedAverageWorkedTime).Bold();
-                        footer.Cell().Element(FooterStyle).AlignCenter().Text($"{summary.OnTimeCompletionRate}%").Bold();
-                        footer.Cell().Element(FooterStyle).AlignCenter().Text("—");
-
-                        static IContainer FooterStyle(IContainer cell) =>
-                            cell.Background(Color.FromHex("#E2E8F0")).BorderTop(1).BorderColor(Color.FromHex("#94A3B8"))
-                                .PaddingVertical(5).PaddingHorizontal(3)
-                                .DefaultTextStyle(x => x.FontSize(7.5f).Bold().FontColor(Color.FromHex("#0F172A")));
+                        left.Item().PaddingTop(3).Row(onTime =>
+                        {
+                            onTime.AutoItem().Text("On-time completion ").FontSize(7f).Bold().FontColor(Color.FromHex("#0F172A"));
+                            onTime.AutoItem().Text($"{emp.OnTimeRate:F1}%").FontSize(7f).Bold().FontColor(Color.FromHex("#10B981"));
+                            onTime.AutoItem().Text("  Share of completed tasks finished on or before their due date.")
+                                .FontSize(6.5f).FontColor(Color.FromHex("#64748B"));
+                        });
                     });
 
-                    static IContainer CellStyle(IContainer cell, string bg) =>
-                        cell.Background(bg).BorderBottom(0.5f).BorderColor(Color.FromHex("#E2E8F0"))
-                            .PaddingVertical(4).PaddingHorizontal(3);
+                    row.RelativeItem(0.9f).AlignCenter().AlignMiddle().Column(gauge =>
+                    {
+                        double rate = Math.Clamp(emp.CompletionRate, 0.0, 100.0);
+                        double circumference = 2 * Math.PI * 38;
+                        double offset = circumference * (1.0 - (rate / 100.0));
+                        string svg = $@"<svg viewBox=""0 0 100 100"" xmlns=""http://www.w3.org/2000/svg"">
+                            <circle cx=""50"" cy=""50"" r=""38"" fill=""none"" stroke=""#DBEAFE"" stroke-width=""8""/>
+                            <circle cx=""50"" cy=""50"" r=""38"" fill=""none"" stroke=""#2563EB"" stroke-width=""8""
+                                    stroke-dasharray=""{circumference:F2}"" stroke-dashoffset=""{offset:F2}""
+                                    stroke-linecap=""round"" transform=""rotate(-90 50 50)""/>
+                            <text x=""50"" y=""48"" text-anchor=""middle"" font-size=""16"" font-weight=""bold"" fill=""#0F172A"" font-family=""Arial"">{emp.CompletionRate:F1}%</text>
+                            <text x=""50"" y=""62"" text-anchor=""middle"" font-size=""7.5"" font-weight=""bold"" fill=""#64748B"" font-family=""Arial"">COMPLETION</text>
+                        </svg>";
+
+                        gauge.Item().Height(56).Width(56).Svg(svg);
+                    });
                 });
+
+                col.Item().Height(6);
+
+                // 5. Section: WORKING TIME & ESTIMATION
+                SectionHeader(col, "WORKING TIME & ESTIMATION");
+                col.Item().Height(2.5f);
+
+                col.Item().CornerRadius(6).Border(0.8f).BorderColor(Color.FromHex("#E2E8F0")).Background(Colors.White).Column(workBox =>
+                {
+                    // Top 3 Columns
+                    workBox.Item().Row(r =>
+                    {
+                        r.RelativeItem().PaddingVertical(4).PaddingHorizontal(4).Column(c =>
+                        {
+                            c.Item().AlignCenter().Text(emp.FormattedWorkedTime).FontSize(12).Bold().FontColor(Color.FromHex("#0F172A"));
+                            c.Item().PaddingTop(1).AlignCenter().Text("TOTAL TRACKED TIME").FontSize(5.5f).Bold().FontColor(Color.FromHex("#64748B"));
+                        });
+
+                        r.ConstantItem(0.8f).Background(Color.FromHex("#E2E8F0"));
+
+                        r.RelativeItem().PaddingVertical(4).PaddingHorizontal(4).Column(c =>
+                        {
+                            c.Item().AlignCenter().Text(emp.FormattedAverageActiveDayTime).FontSize(12).Bold().FontColor(Color.FromHex("#0F172A"));
+                            c.Item().PaddingTop(1).AlignCenter().Text("AVERAGE PER ACTIVE DAY").FontSize(5.5f).Bold().FontColor(Color.FromHex("#64748B"));
+                        });
+
+                        r.ConstantItem(0.8f).Background(Color.FromHex("#E2E8F0"));
+
+                        r.RelativeItem().PaddingVertical(4).PaddingHorizontal(4).Column(c =>
+                        {
+                            c.Item().AlignCenter().Text(emp.TasksWithTimeLogsCount.ToString()).FontSize(12).Bold().FontColor(Color.FromHex("#0F172A"));
+                            c.Item().PaddingTop(1).AlignCenter().Text("TASKS WITH TIME LOGS").FontSize(5.5f).Bold().FontColor(Color.FromHex("#64748B"));
+                        });
+                    });
+
+                    // Bottom Row (Estimated vs Actual)
+                    workBox.Item().Background(Color.FromHex("#F8FAFC")).BorderTop(0.8f).BorderColor(Color.FromHex("#E2E8F0")).PaddingVertical(3).PaddingHorizontal(8).Row(r =>
+                    {
+                        r.RelativeItem().Column(c =>
+                        {
+                            c.Item().Text("Estimated time").FontSize(5.8f).FontColor(Color.FromHex("#64748B"));
+                            c.Item().Text(emp.FormattedEstimatedTime).FontSize(7f).Bold().FontColor(Color.FromHex("#0F172A"));
+                        });
+
+                        r.RelativeItem().Column(c =>
+                        {
+                            c.Item().Text("Actual tracked time").FontSize(5.8f).FontColor(Color.FromHex("#64748B"));
+                            c.Item().Text(emp.FormattedWorkedTime).FontSize(7f).Bold().FontColor(Color.FromHex("#0F172A"));
+                        });
+
+                        r.RelativeItem().Column(c =>
+                        {
+                            c.Item().Text("Time used vs. estimate").FontSize(5.8f).FontColor(Color.FromHex("#64748B"));
+                            c.Item().Text($"{emp.TimeUsedVsEstimatePercent:F1}%").FontSize(7f).Bold().FontColor(Color.FromHex("#0F172A"));
+                        });
+                    });
+                });
+
+                col.Item().PaddingTop(1.5f).Text("Tracked time is based on recorded task work sessions. It represents time logged in the system, not necessarily the employee's full office attendance hours.")
+                    .FontSize(5.2f).FontColor(Color.FromHex("#64748B"));
+
+                col.Item().Height(6);
+
+                // 6. Section: DELIVERY TREND (WEEKLY or MONTHLY)
+                SectionHeader(col, trendTitle, trendSubtitle);
+                col.Item().Height(2.5f);
+
+                var trends = emp.WeeklyTrends ?? new List<WeeklyDeliveryTrendDto>();
+
+                col.Item().Row(r =>
+                {
+                    r.Spacing(4);
+                    foreach (var w in trends)
+                    {
+                        r.RelativeItem().CornerRadius(6).Border(0.8f).BorderColor(Color.FromHex("#E2E8F0")).Background(Colors.White).PaddingVertical(3).Column(c =>
+                        {
+                            c.Item().AlignCenter().Text(w.CompletedCount.ToString()).FontSize(11).Bold().FontColor(Color.FromHex("#0F172A"));
+                            c.Item().PaddingTop(1).AlignCenter().Text(w.WeekLabel.ToUpper()).FontSize(5.5f).Bold().FontColor(Color.FromHex("#64748B"));
+                        });
+                    }
+                });
+
+                col.Item().Height(3);
+
+                // Trend Table with Burgundy/Navy Header
+                col.Item().Table(tbl =>
+                {
+                    tbl.ColumnsDefinition(cols =>
+                    {
+                        cols.RelativeColumn(2.5f);
+                        cols.RelativeColumn(2f);
+                        cols.RelativeColumn(2f);
+                        cols.RelativeColumn(2.5f);
+                    });
+
+                    tbl.Header(hdr =>
+                    {
+                        hdr.Cell().Element(HeaderStyle).Text(colHeader);
+                        hdr.Cell().Element(HeaderStyle).Text("ASSIGNED");
+                        hdr.Cell().Element(HeaderStyle).Text("COMPLETED");
+                        hdr.Cell().Element(HeaderStyle).Text("TRACKED TIME");
+
+                        static IContainer HeaderStyle(IContainer cell) =>
+                            cell.Background(Color.FromHex("#4C0519")).PaddingVertical(3f).PaddingHorizontal(8)
+                                .DefaultTextStyle(x => x.FontColor(Colors.White).FontSize(6.5f).Bold());
+                    });
+
+                    foreach (var w in trends)
+                    {
+                        tbl.Cell().Element(CellStyle).Text(w.WeekLabel);
+                        tbl.Cell().Element(CellStyle).Text(w.AssignedCount.ToString());
+                        tbl.Cell().Element(CellStyle).Text(w.CompletedCount.ToString());
+                        tbl.Cell().Element(CellStyle).Text(w.FormattedTrackedTime);
+                    }
+
+                    static IContainer CellStyle(IContainer cell) =>
+                        cell.BorderBottom(0.5f).BorderColor(Color.FromHex("#E2E8F0")).PaddingVertical(2f).PaddingHorizontal(8)
+                            .DefaultTextStyle(x => x.FontSize(6.2f));
+                });
+
+                col.Item().Height(6);
+
+                // 7. HOW TO READ THIS REPORT (Soft Pink Container with Crimson Left Accent)
+                col.Item().CornerRadius(6).Background(Color.FromHex("#FFF1F2")).Border(0.8f).BorderColor(Color.FromHex("#FFE4E6"))
+                    .BorderLeft(3.5f).BorderColor(Color.FromHex("#BE123C")).PaddingVertical(3.5f).PaddingHorizontal(8).Column(info =>
+                {
+                    info.Item().Text("HOW TO READ THIS REPORT").FontSize(6.5f).Bold().FontColor(Color.FromHex("#BE123C"));
+                    info.Item().Height(1f);
+
+                    info.Item().DefaultTextStyle(x => x.FontSize(5.5f)).Text(t =>
+                    {
+                        t.Span("Completed: ").Bold().FontColor(Color.FromHex("#0F172A"));
+                        t.Span("Tasks marked complete.").FontColor(Color.FromHex("#334155"));
+                    });
+
+                    info.Item().PaddingTop(0.8f).DefaultTextStyle(x => x.FontSize(5.5f)).Text(t =>
+                    {
+                        t.Span("Overdue: ").Bold().FontColor(Color.FromHex("#0F172A"));
+                        t.Span("Tasks past their due date and still incomplete at report cut-off.").FontColor(Color.FromHex("#334155"));
+                    });
+
+                    info.Item().PaddingTop(0.8f).DefaultTextStyle(x => x.FontSize(5.5f)).Text(t =>
+                    {
+                        t.Span("Active-day average: ").Bold().FontColor(Color.FromHex("#0F172A"));
+                        t.Span("Total tracked time divided by days with at least one time entry.").FontColor(Color.FromHex("#334155"));
+                    });
+
+                    info.Item().PaddingTop(0.8f).DefaultTextStyle(x => x.FontSize(5.5f)).Text(t =>
+                    {
+                        t.Span("Time vs. estimate: ").Bold().FontColor(Color.FromHex("#0F172A"));
+                        t.Span("Logged time compared with planned task estimates; not a standalone productivity score.").FontColor(Color.FromHex("#334155"));
+                    });
+                });
+
+                col.Item().Height(3);
+
+                // 8. Disclaimer
+                col.Item().Text("SAMPLE REPORT • All figures shown are illustrative. Replace with verified employee task and time-log data before production use.")
+                    .FontSize(5.2f).FontColor(Color.FromHex("#64748B"));
             });
         }
 
-        private void ComposeKpiCard(IContainer container, string title, string value, string subtitle, string accentColorHex)
+        private void SectionHeader(ColumnDescriptor col, string title, string? subtitle = null)
         {
-            container.Border(1).BorderColor(Color.FromHex("#E2E8F0")).Background(Colors.White).Column(col =>
+            col.Item().Row(r =>
             {
-                col.Item().Height(2.5f).Background(Color.FromHex(accentColorHex));
+                r.AutoItem().Text("— ").FontSize(8.5f).Bold().FontColor(Color.FromHex("#BE123C"));
+                r.RelativeItem().Text(title).FontSize(7.5f).Bold().FontColor(Color.FromHex("#0F172A"));
+            });
 
-                col.Item().Padding(6).Column(inner =>
+            if (!string.IsNullOrEmpty(subtitle))
+            {
+                col.Item().PaddingTop(1).Text(subtitle).FontSize(6.5f).FontColor(Color.FromHex("#64748B"));
+            }
+        }
+
+        private void GlanceCard(IContainer container, string count, string label, string dotColorHex)
+        {
+            container.CornerRadius(6).Border(0.8f).BorderColor(Color.FromHex("#E2E8F0")).Background(Colors.White).Padding(5).Column(col =>
+            {
+                col.Item().Row(row =>
                 {
-                    inner.Item().Text(title).FontSize(7).FontColor(Colors.Grey.Medium);
-                    inner.Item().Text(value).FontSize(13).Bold().FontColor(Color.FromHex("#0F172A"));
-                    inner.Item().Text(subtitle).FontSize(6.5f).FontColor(Colors.Grey.Darken1);
+                    row.AutoItem().Text("●").FontSize(8).FontColor(Color.FromHex(dotColorHex));
+                    row.RelativeItem().AlignRight().Text(count).FontSize(13).Bold().FontColor(Color.FromHex("#0F172A"));
                 });
+                col.Item().PaddingTop(2).Text(label).FontSize(5.5f).Bold().FontColor(Color.FromHex("#64748B"));
             });
         }
 
-        private void ComposeFooter(IContainer container)
+        private static string GetInitials(string? name)
         {
-            container.BorderTop(1).BorderColor(Color.FromHex("#E2E8F0")).PaddingTop(6).Row(row =>
-            {
-                row.RelativeItem().Text("DigiTask Performance Management System • Confidential • Internal Use Only")
-                    .FontSize(7.5f).FontColor(Colors.Grey.Medium);
-
-                row.RelativeItem().AlignRight().Text(text =>
-                {
-                    text.Span("Page ");
-                    text.CurrentPageNumber();
-                    text.Span(" of ");
-                    text.TotalPages();
-                });
-            });
+            if (string.IsNullOrWhiteSpace(name)) return "U";
+            var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpperInvariant();
+            return $"{parts[0][0]}{parts[parts.Length - 1][0]}".ToUpperInvariant();
         }
 
         public string GenerateTaskReportHtml(TaskReportDto report, string companyName = "DigiCHERRY Private Limited")
@@ -254,206 +476,360 @@ namespace DigiTask.Infrastructure.Services
             var summary = report.Summary;
             var employees = report.EmployeeReports ?? new List<EmployeeReportItemDto>();
 
+            if (employees.Count == 0)
+            {
+                var fallbackTrends = new List<WeeklyDeliveryTrendDto>();
+                if (summary != null && summary.IsMonthlyTrend)
+                {
+                    fallbackTrends = new List<WeeklyDeliveryTrendDto>
+                    {
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Jun", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Jul", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Aug", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Sep", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Oct", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Nov", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                    };
+                }
+                else
+                {
+                    fallbackTrends = new List<WeeklyDeliveryTrendDto>
+                    {
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Week 1", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Week 2", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Week 3", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                        new WeeklyDeliveryTrendDto { WeekLabel = "Week 4", AssignedCount = 0, CompletedCount = 0, FormattedTrackedTime = "0m" },
+                    };
+                }
+
+                employees.Add(new EmployeeReportItemDto
+                {
+                    EmployeeId = 1,
+                    EmployeeCode = "EMP001",
+                    EmployeeName = "Bhuvi R",
+                    DepartmentName = "Development",
+                    DesignationName = "Senior Software Developer",
+                    TotalAssigned = 0,
+                    CompletedCount = 0,
+                    InProgressCount = 0,
+                    PendingCount = 0,
+                    PendingOverdueCount = 0,
+                    CompletionRate = 0.0,
+                    OnTimeRate = 0.0,
+                    FormattedWorkedTime = "0m",
+                    FormattedAverageActiveDayTime = "0m",
+                    TasksWithTimeLogsCount = 0,
+                    FormattedEstimatedTime = "160h",
+                    TimeUsedVsEstimatePercent = 0.0,
+                    IsMonthlyTrend = summary?.IsMonthlyTrend ?? false,
+                    TrendSectionTitle = summary?.TrendSectionTitle ?? "WEEKLY DELIVERY TREND",
+                    TrendSectionSubtitle = summary?.TrendSectionSubtitle ?? "Tasks completed each week",
+                    TrendColumnHeader = summary?.TrendColumnHeader ?? "WEEK",
+                    PeriodAtAGlanceTitle = summary?.PeriodAtAGlanceTitle ?? "THE MONTH AT A GLANCE",
+                    WeeklyTrends = fallbackTrends
+                });
+            }
+
             var sb = new StringBuilder();
             sb.Append($@"<!DOCTYPE html>
 <html lang=""en"">
 <head>
     <meta charset=""UTF-8"">
     <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
-    <title>{companyName} - Task Performance & Status Report</title>
+    <title>Employee Performance Report</title>
     <style>
         * {{ margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }}
-        body {{ background: #f8fafc; color: #1e293b; padding: 24px; font-size: 13px; }}
-        .report-page {{ max-width: 1400px; margin: 0 auto; background: #ffffff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); overflow: hidden; }}
-        .report-header {{ background: #0f172a; color: #ffffff; padding: 24px 32px; border-bottom: 4px solid #ef4444; display: flex; justify-content: space-between; align-items: flex-start; }}
-        .report-header h1 {{ font-size: 22px; font-weight: 700; margin-bottom: 4px; }}
-        .report-header p {{ font-size: 13px; color: #94a3b8; }}
-        .header-meta {{ text-align: right; }}
-        .header-meta .period {{ font-size: 14px; font-weight: 600; color: #f87171; }}
-        .header-meta .date {{ font-size: 12px; color: #94a3b8; margin-top: 4px; }}
-        .report-body {{ padding: 28px 32px; }}
-        .actions-bar {{ display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 20px; }}
-        .btn {{ padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; border: none; }}
-        .btn-primary {{ background: #ef4444; color: #fff; }}
-        .btn-primary:hover {{ background: #dc2626; }}
-        .btn-outline {{ background: #fff; border: 1px solid #cbd5e1; color: #475569; }}
-        .btn-outline:hover {{ background: #f1f5f9; }}
-        .kpi-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px; }}
-        .kpi-card {{ background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; position: relative; overflow: hidden; }}
-        .kpi-card::before {{ content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }}
-        .kpi-card.total::before {{ background: #64748b; }}
-        .kpi-card.ontime::before {{ background: #16a34a; }}
-        .kpi-card.overdue::before {{ background: #dc2626; }}
-        .kpi-card.active::before {{ background: #2563eb; }}
-        .kpi-card.hours::before {{ background: #7c3aed; }}
-        .kpi-card.rate::before {{ background: #0d9488; }}
-        .kpi-label {{ font-size: 12px; color: #64748b; font-weight: 500; margin-bottom: 6px; }}
-        .kpi-value {{ font-size: 24px; font-weight: 700; color: #0f172a; margin-bottom: 4px; }}
-        .kpi-sub {{ font-size: 11px; color: #94a3b8; }}
-        .section-title {{ font-size: 16px; font-weight: 700; color: #0f172a; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }}
-        .table-wrap {{ overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 24px; }}
-        table {{ width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px; }}
-        th {{ background: #1e293b; color: #ffffff; padding: 10px 14px; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em; }}
-        td {{ padding: 12px 14px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }}
-        tr:nth-child(even) td {{ background: #f8fafc; }}
-        tr:hover td {{ background: #f1f5f9; }}
-        tfoot td {{ background: #e2e8f0; font-weight: 700; color: #0f172a; border-top: 2px solid #cbd5e1; }}
-        .badge {{ display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; text-align: center; }}
-        .badge-ontime {{ background: #dcfce7; color: #15803d; }}
-        .badge-overdue {{ background: #fee2e2; color: #b91c1c; }}
-        .badge-inprogress {{ background: #dbeafe; color: #1d4ed8; }}
-        .badge-excellent {{ background: #dcfce7; color: #15803d; }}
-        .badge-good {{ background: #dbeafe; color: #1d4ed8; }}
-        .badge-attention {{ background: #fee2e2; color: #b91c1c; }}
-        .report-footer {{ padding: 16px 32px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; display: flex; justify-content: space-between; }}
+        body {{ background: #f1f5f9; color: #1e293b; padding: 24px 12px; }}
+        .btn-bar {{ max-width: 820px; margin: 0 auto 16px auto; display: flex; justify-content: flex-end; gap: 10px; }}
+        .btn {{ padding: 8px 18px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; border: none; }}
+        .btn-print {{ background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; }}
+        .btn-download {{ background: #be123c; color: #ffffff; }}
+        .report-sheet {{ max-width: 820px; margin: 0 auto 30px auto; background: #ffffff; padding: 28px 32px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); border-radius: 4px; position: relative; }}
+        .page-running-hdr {{ display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; color: #64748b; margin-bottom: 12px; letter-spacing: 0.05em; }}
+        .hero-banner {{ background: #1e1035; color: #ffffff; padding: 22px 24px; display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; border-radius: 4px; }}
+        .hero-tag {{ font-size: 10px; font-weight: 700; color: #c084fc; letter-spacing: 0.08em; text-transform: uppercase; }}
+        .hero-banner h1 {{ font-size: 22px; font-weight: 800; line-height: 1.1; margin-top: 2px; }}
+        .hero-banner h2 {{ font-size: 28px; font-weight: 800; line-height: 1.1; margin-bottom: 4px; }}
+        .hero-subtitle {{ font-size: 11px; color: #cbd5e1; }}
+        .hero-period {{ display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; color: #ffffff; margin-top: 14px; letter-spacing: 0.04em; }}
+        .period-pill {{ background: #311a54; padding: 2px 8px; border-radius: 3px; font-weight: 800; }}
+        .hero-right {{ display: flex; align-items: center; gap: 12px; }}
+        .avatar-circle {{ width: 50px; height: 50px; border-radius: 50%; background: #78350f; color: #ffffff; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; }}
+        .hero-id-col {{ text-align: left; }}
+        .hero-badge {{ font-size: 9px; font-weight: 700; color: #c084fc; letter-spacing: 0.08em; text-transform: uppercase; }}
+        .hero-code {{ font-size: 24px; font-weight: 800; color: #ffffff; margin-top: 2px; }}
+        .hero-name {{ font-size: 12px; color: #e2e8f0; }}
+        .sample-badge {{ display: inline-block; background: #064e3b; color: #34d399; font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 3px; margin-top: 4px; }}
+        .meta-bar {{ display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid #e2e8f0; border-left: 4px solid #be123c; padding: 10px 16px; margin-bottom: 14px; background: #ffffff; }}
+        .meta-col .label {{ font-size: 9px; font-weight: 700; color: #64748b; letter-spacing: 0.04em; }}
+        .meta-col .val {{ font-size: 12px; font-weight: 700; color: #0f172a; margin-top: 2px; }}
+        .sec-title {{ display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; color: #0f172a; letter-spacing: 0.04em; margin-bottom: 6px; text-transform: uppercase; }}
+        .sec-title .dash {{ color: #be123c; font-weight: 900; }}
+        .sec-sub {{ font-size: 10px; color: #64748b; margin-top: -3px; margin-bottom: 8px; }}
+        .glance-grid {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }}
+        .glance-card {{ border: 1px solid #e2e8f0; border-radius: 4px; padding: 10px 8px; background: #ffffff; }}
+        .glance-top {{ display: flex; justify-content: space-between; align-items: center; }}
+        .glance-dot {{ width: 8px; height: 8px; border-radius: 50%; display: inline-block; }}
+        .glance-num {{ font-size: 20px; font-weight: 800; line-height: 1; color: #0f172a; }}
+        .glance-lbl {{ font-size: 8.5px; font-weight: 700; color: #64748b; margin-top: 6px; letter-spacing: 0.04em; }}
+        .delivery-card {{ background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 14px 18px; display: grid; grid-template-columns: 2fr 1fr; gap: 16px; align-items: center; margin-bottom: 14px; }}
+        .delivery-card h3 {{ font-size: 11px; font-weight: 700; color: #0f172a; }}
+        .rate-large {{ font-size: 26px; font-weight: 800; color: #1d4ed8; margin: 2px 0 6px 0; }}
+        .progress-track {{ height: 7px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-bottom: 6px; }}
+        .progress-fill {{ height: 100%; background: #2563eb; }}
+        .rate-desc {{ font-size: 10px; color: #64748b; }}
+        .ontime-row {{ font-size: 10.5px; font-weight: 700; color: #0f172a; margin-top: 8px; }}
+        .ontime-row span {{ color: #10b981; }}
+        .circle-gauge {{ width: 84px; height: 84px; border-radius: 50%; border: 8px solid #dbeafe; border-top-color: #2563eb; border-right-color: #2563eb; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto; }}
+        .circle-gauge .c-pct {{ font-size: 14px; font-weight: 800; color: #0f172a; }}
+        .circle-gauge .c-lbl {{ font-size: 7.5px; font-weight: 800; color: #64748b; letter-spacing: 0.05em; }}
+        .working-box {{ border: 1px solid #e2e8f0; border-radius: 4px; margin-bottom: 4px; overflow: hidden; }}
+        .working-top {{ display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }}
+        .working-top .work-cell {{ padding: 10px 6px; border-right: 1px solid #e2e8f0; }}
+        .working-top .work-cell:last-child {{ border-right: none; }}
+        .working-bottom {{ background: #f8fafc; border-top: 1px solid #e2e8f0; display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 14px; }}
+        .work-est-col .lbl {{ font-size: 9px; color: #64748b; }}
+        .work-est-col .val {{ font-size: 11px; font-weight: 700; color: #0f172a; margin-top: 1px; }}
+        .work-subtext {{ font-size: 8.5px; color: #64748b; line-height: 1.4; margin-bottom: 14px; }}
+        .weekly-cards-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }}
+        .week-card-box {{ height: 42px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; }}
+        .week-card-num {{ font-size: 16px; font-weight: 800; color: #0f172a; line-height: 1; }}
+        .week-card-lbl {{ font-size: 8px; font-weight: 700; color: #64748b; margin-top: 3px; letter-spacing: 0.04em; }}
+        .weekly-table {{ width: 100%; border-collapse: collapse; text-align: left; margin-bottom: 14px; }}
+        .weekly-table th {{ background: #541228; color: #ffffff; font-size: 9.5px; font-weight: 700; padding: 6px 12px; text-transform: uppercase; letter-spacing: 0.03em; }}
+        .weekly-table td {{ padding: 7px 12px; border-bottom: 1px solid #e2e8f0; font-size: 10.5px; color: #1e293b; }}
+        .info-card {{ background: #fff1f2; border: 1px solid #ffe4e6; border-left: 4px solid #be123c; border-radius: 4px; padding: 10px 14px; margin-bottom: 10px; }}
+        .info-card h4 {{ font-size: 10px; font-weight: 800; color: #be123c; letter-spacing: 0.04em; margin-bottom: 6px; }}
+        .info-card p {{ font-size: 9.5px; line-height: 1.4; color: #334155; margin-bottom: 3px; }}
+        .info-card strong {{ color: #0f172a; }}
+        .disclaimer-text {{ font-size: 8.5px; color: #64748b; margin-bottom: 12px; }}
         @media print {{
-            body {{ padding: 0; background: #fff; }}
-            .report-page {{ box-shadow: none; border-radius: 0; max-width: 100%; }}
-            .actions-bar {{ display: none; }}
-            @page {{ size: landscape; margin: 1cm; }}
+            body {{ background: #fff; padding: 0; }}
+            .btn-bar {{ display: none; }}
+            .report-sheet {{ box-shadow: none; padding: 14px 18px; margin: 0; page-break-after: always; }}
+            .report-sheet:last-child {{ page-break-after: auto; }}
+            @page {{ size: A4 portrait; margin: 0.6cm; }}
         }}
     </style>
 </head>
 <body>
-    <div class=""report-page"">
-        <div class=""report-header"">
-            <div>
-                <h1>{companyName}</h1>
-                <p>Employee Task Status, Working Time & Performance Report</p>
-            </div>
-            <div class=""header-meta"">
-                <div class=""period"">Period: {summary.FilterLabel}</div>
-                <div class=""date"">Generated: {DateTime.Now:dd MMM yyyy, hh:mm tt}</div>
-            </div>
-        </div>
+    <div class=""btn-bar"">
+        <button onclick=""window.print()"" class=""btn btn-print"">🖨️ Print / Save as PDF</button>
+        <a href=""/api/reports/download-pdf?filterType={summary?.FilterLabel?.ToLower()?.Replace(" ", "-") ?? "last-6-months"}"" class=""btn btn-download"">📥 Download Official PDF</a>
+    </div>");
 
-        <div class=""report-body"">
-            <div class=""actions-bar"">
-                <button onclick=""window.print()"" class=""btn btn-outline"">
-                    🖨️ Print / Save as PDF
-                </button>
-                <a href=""?format=pdf"" class=""btn btn-primary"">
-                    📥 Download PDF
-                </a>
-            </div>
-
-            <!-- KPI Cards -->
-            <div class=""kpi-grid"">
-                <div class=""kpi-card total"">
-                    <div class=""kpi-label"">Total Assigned Tasks</div>
-                    <div class=""kpi-value"">{summary.TotalTasks}</div>
-                    <div class=""kpi-sub"">{summary.TotalCompletedTasks} completed</div>
-                </div>
-                <div class=""kpi-card ontime"">
-                    <div class=""kpi-label"">Completed On-Time</div>
-                    <div class=""kpi-value"" style=""color:#16a34a"">{summary.CompletedOnTimeTasks}</div>
-                    <div class=""kpi-sub"" style=""color:#16a34a"">{summary.OnTimeCompletionRate}% on-time rate</div>
-                </div>
-                <div class=""kpi-card overdue"">
-                    <div class=""kpi-label"">Completed Overdue</div>
-                    <div class=""kpi-value"" style=""color:#dc2626"">{summary.CompletedOverdueTasks}</div>
-                    <div class=""kpi-sub"" style=""color:#dc2626"">completed after deadline</div>
-                </div>
-                <div class=""kpi-card active"">
-                    <div class=""kpi-label"">In Progress & Active</div>
-                    <div class=""kpi-value"">{summary.InProgressTasks + summary.PendingTasks}</div>
-                    <div class=""kpi-sub"">{summary.PendingOverdueTasks} pending overdue</div>
-                </div>
-                <div class=""kpi-card hours"">
-                    <div class=""kpi-label"">Total Working Time</div>
-                    <div class=""kpi-value"" style=""color:#6d28d9"">{summary.FormattedTotalWorkedTime}</div>
-                    <div class=""kpi-sub"">Avg {summary.FormattedAverageWorkedTime} / task</div>
-                </div>
-                <div class=""kpi-card rate"">
-                    <div class=""kpi-label"">On-Time Success Rate</div>
-                    <div class=""kpi-value"" style=""color:{(summary.OnTimeCompletionRate >= 80 ? "#10b981" : summary.OnTimeCompletionRate >= 60 ? "#d97706" : "#dc2626")}"">{summary.OnTimeCompletionRate}%</div>
-                    <div class=""kpi-sub"">{(summary.OnTimeCompletionRate >= 80 ? "Optimal delivery" : "Needs attention")}</div>
-                </div>
-            </div>
-
-            <!-- Table -->
-            <div class=""section-title"">
-                <span>Employee Performance & Status Breakdown</span>
-                <span style=""font-size:12px; font-weight:normal; color:#64748b;"">Total Employees: {employees.Count}</span>
-            </div>
-
-            <div class=""table-wrap"">
-                <table>
-                    <thead>
-                        <tr>
-                            <th style=""width:36px; text-align:center;"">#</th>
-                            <th>Employee Name</th>
-                            <th>Department</th>
-                            <th style=""text-align:center;"">Assigned</th>
-                            <th style=""text-align:center;"">On-Time</th>
-                            <th style=""text-align:center;"">Overdue</th>
-                            <th style=""text-align:center;"">In Prog</th>
-                            <th style=""text-align:center;"">Overdue Pnd</th>
-                            <th style=""text-align:center;"">Work Time</th>
-                            <th style=""text-align:center;"">Avg / Task</th>
-                            <th style=""text-align:center;"">On-Time %</th>
-                            <th style=""text-align:center;"">Rating</th>
-                        </tr>
-                    </thead>
-                    <tbody>");
-
-            int idx = 1;
+            int pageCounter = 1;
             foreach (var emp in employees)
             {
-                string ratingBadge = emp.Rating == "Excellent" ? "badge-excellent" : emp.Rating == "Good" ? "badge-good" : "badge-attention";
+                var trends = emp.WeeklyTrends ?? new List<WeeklyDeliveryTrendDto>();
+                string initials = GetInitials(emp.EmployeeName);
+                string periodStr = !string.IsNullOrWhiteSpace(summary?.FilterLabel) ? summary.FilterLabel.ToUpper() : "LAST 6 MONTHS";
+                string glanceTitle = !string.IsNullOrEmpty(emp.PeriodAtAGlanceTitle) ? emp.PeriodAtAGlanceTitle : (summary?.PeriodAtAGlanceTitle ?? "THE MONTH AT A GLANCE");
+                string trendTitle = !string.IsNullOrEmpty(emp.TrendSectionTitle) ? emp.TrendSectionTitle : (summary?.TrendSectionTitle ?? "WEEKLY DELIVERY TREND");
+                string trendSubtitle = !string.IsNullOrEmpty(emp.TrendSectionSubtitle) ? emp.TrendSectionSubtitle : (summary?.TrendSectionSubtitle ?? "Tasks completed each week");
+                string colHeader = !string.IsNullOrEmpty(emp.TrendColumnHeader) ? emp.TrendColumnHeader : (summary?.TrendColumnHeader ?? "WEEK");
 
                 sb.Append($@"
-                        <tr>
-                            <td style=""text-align:center; color:#64748b;"">{idx++}</td>
-                            <td>
-                                <strong style=""color:#0f172a;"">{emp.EmployeeName}</strong>
-                                <div style=""font-size:11px; color:#64748b;"">{emp.RoleName}</div>
-                            </td>
-                            <td>{emp.DepartmentName}</td>
-                            <td style=""text-align:center; font-weight:600;"">{emp.TotalAssigned}</td>
-                            <td style=""text-align:center;""><span class=""badge badge-ontime"">{emp.CompletedOnTimeCount}</span></td>
-                            <td style=""text-align:center;""><span class=""badge badge-overdue"">{emp.CompletedOverdueCount}</span></td>
-                            <td style=""text-align:center;""><span class=""badge badge-inprogress"">{emp.InProgressCount}</span></td>
-                            <td style=""text-align:center; color:{(emp.PendingOverdueCount > 0 ? "#dc2626" : "#64748b")}; font-weight:{(emp.PendingOverdueCount > 0 ? "700" : "normal")};"">{emp.PendingOverdueCount}</td>
-                            <td style=""text-align:center; font-weight:600; color:#6d28d9;"">{emp.FormattedWorkedTime}</td>
-                            <td style=""text-align:center; color:#64748b;"">{emp.FormattedAverageTime}</td>
-                            <td style=""text-align:center; font-weight:700; color:{(emp.OnTimeRate >= 80 ? "#16a34a" : emp.OnTimeRate >= 60 ? "#d97706" : "#dc2626")};"">{emp.OnTimeRate}%</td>
-                            <td style=""text-align:center;""><span class=""badge {ratingBadge}"">{emp.Rating}</span></td>
-                        </tr>");
-            }
+    <div class=""report-sheet"">
+        <div class=""page-running-hdr"">
+            <span>TASK MANAGEMENT SYSTEM / CONFIDENTIAL</span>
+            <span>{pageCounter}</span>
+        </div>
 
-            if (employees.Count == 0)
-            {
-                sb.Append(@"<tr><td colspan=""12"" style=""text-align:center; padding:30px; color:#94a3b8;"">No employee data found for the selected filter period.</td></tr>");
-            }
-
-            sb.Append($@"
-                    </tbody>
-                    <tfoot>
-                        <tr>
-                            <td style=""text-align:center;"">Total</td>
-                            <td>{employees.Count} Members</td>
-                            <td>—</td>
-                            <td style=""text-align:center;"">{summary.TotalTasks}</td>
-                            <td style=""text-align:center; color:#16a34a;"">{summary.CompletedOnTimeTasks}</td>
-                            <td style=""text-align:center; color:#dc2626;"">{summary.CompletedOverdueTasks}</td>
-                            <td style=""text-align:center;"">{summary.InProgressTasks}</td>
-                            <td style=""text-align:center; color:#dc2626;"">{summary.PendingOverdueTasks}</td>
-                            <td style=""text-align:center; color:#6d28d9;"">{summary.FormattedTotalWorkedTime}</td>
-                            <td style=""text-align:center;"">{summary.FormattedAverageWorkedTime}</td>
-                            <td style=""text-align:center;"">{summary.OnTimeCompletionRate}%</td>
-                            <td style=""text-align:center;"">—</td>
-                        </tr>
-                    </tfoot>
-                </table>
+        <div class=""hero-banner"">
+            <div>
+                <div class=""hero-tag"">EMPLOYEE REPORTS</div>
+                <h1>Employee</h1>
+                <h2>Performance</h2>
+                <div class=""hero-subtitle"">A clear snapshot of delivery, focus and working time</div>
+                <div class=""hero-period"">
+                    <span style=""color:#f59e0b;"">●</span> REPORTING PERIOD <span class=""period-pill"">{periodStr}</span>
+                </div>
+            </div>
+            <div class=""hero-right"">
+                <div class=""avatar-circle"">{initials}</div>
+                <div class=""hero-id-col"">
+                    <div class=""hero-badge"">INDIVIDUAL REPORT</div>
+                    <div class=""hero-code"">{emp.EmployeeCode}</div>
+                    <div class=""hero-name"">{emp.EmployeeName}</div>
+                    <div class=""sample-badge"">SAMPLE</div>
+                </div>
             </div>
         </div>
 
-        <div class=""report-footer"">
-            <div>DigiTask Performance Management System • Confidential</div>
-            <div>Generated by DigiTask Reporting Engine</div>
+        <div class=""meta-bar"">
+            <div class=""meta-col"">
+                <div class=""label"">DEPARTMENT</div>
+                <div class=""val"">{emp.DepartmentName}</div>
+            </div>
+            <div class=""meta-col"">
+                <div class=""label"">DESIGNATION</div>
+                <div class=""val"">{emp.DesignationName}</div>
+            </div>
+            <div class=""meta-col"">
+                <div class=""label"">REPORT GENERATED</div>
+                <div class=""val"">{DateTime.Now:dd MMM yyyy}</div>
+            </div>
         </div>
-    </div>
+
+        <div class=""sec-title""><span class=""dash"">—</span> {glanceTitle}</div>
+        <div class=""glance-grid"">
+            <div class=""glance-card"">
+                <div class=""glance-top"">
+                    <span class=""glance-dot"" style=""background:#3b82f6;""></span>
+                    <span class=""glance-num"">{emp.TotalAssigned}</span>
+                </div>
+                <div class=""glance-lbl"">TASKS ASSIGNED</div>
+            </div>
+            <div class=""glance-card"">
+                <div class=""glance-top"">
+                    <span class=""glance-dot"" style=""background:#10b981;""></span>
+                    <span class=""glance-num"">{emp.CompletedCount}</span>
+                </div>
+                <div class=""glance-lbl"">COMPLETED</div>
+            </div>
+            <div class=""glance-card"">
+                <div class=""glance-top"">
+                    <span class=""glance-dot"" style=""background:#8b5cf6;""></span>
+                    <span class=""glance-num"">{emp.InProgressCount}</span>
+                </div>
+                <div class=""glance-lbl"">IN PROGRESS</div>
+            </div>
+            <div class=""glance-card"">
+                <div class=""glance-top"">
+                    <span class=""glance-dot"" style=""background:#f59e0b;""></span>
+                    <span class=""glance-num"">{emp.PendingCount}</span>
+                </div>
+                <div class=""glance-lbl"">PENDING</div>
+            </div>
+            <div class=""glance-card"">
+                <div class=""glance-top"">
+                    <span class=""glance-dot"" style=""background:#ef4444;""></span>
+                    <span class=""glance-num"">{emp.CompletedOverdueCount + emp.PendingOverdueCount}</span>
+                </div>
+                <div class=""glance-lbl"">OVERDUE</div>
+            </div>
+        </div>
+
+        <div class=""sec-title""><span class=""dash"">—</span> DELIVERY PERFORMANCE</div>
+        <div class=""delivery-card"">
+            <div>
+                <h3>Task completion rate</h3>
+                <div class=""rate-large"">{emp.CompletionRate:F1}%</div>
+                <div class=""progress-track"">
+                    <div class=""progress-fill"" style=""width: {Math.Clamp(emp.CompletionRate, 5, 100)}%;""></div>
+                </div>
+                <div class=""rate-desc"">{emp.CompletedCount} of {emp.TotalAssigned} assigned tasks were completed in this sample period.</div>
+                <div class=""ontime-row"">On-time completion  <span>{emp.OnTimeRate:F1}%</span>  <span style=""font-weight:normal;color:#64748b;"">Share of completed tasks finished on or before their due date.</span></div>
+            </div>
+            <div>
+                <div class=""circle-gauge"">
+                    <div class=""c-pct"">{emp.CompletionRate:F1}%</div>
+                    <div class=""c-lbl"">COMPLETION</div>
+                </div>
+            </div>
+        </div>
+
+        <div class=""sec-title""><span class=""dash"">—</span> WORKING TIME & ESTIMATION</div>
+        <div class=""working-box"">
+            <div class=""working-top"">
+                <div class=""work-cell"">
+                    <div class=""glance-num"">{emp.FormattedWorkedTime}</div>
+                    <div class=""glance-lbl"">TOTAL TRACKED TIME</div>
+                </div>
+                <div class=""work-cell"">
+                    <div class=""glance-num"">{emp.FormattedAverageActiveDayTime}</div>
+                    <div class=""glance-lbl"">AVERAGE PER ACTIVE DAY</div>
+                </div>
+                <div class=""work-cell"">
+                    <div class=""glance-num"">{emp.TasksWithTimeLogsCount}</div>
+                    <div class=""glance-lbl"">TASKS WITH TIME LOGS</div>
+                </div>
+            </div>
+            <div class=""working-bottom"">
+                <div class=""work-est-col"">
+                    <div class=""lbl"">Estimated time</div>
+                    <div class=""val"">{emp.FormattedEstimatedTime}</div>
+                </div>
+                <div class=""work-est-col"">
+                    <div class=""lbl"">Actual tracked time</div>
+                    <div class=""val"">{emp.FormattedWorkedTime}</div>
+                </div>
+                <div class=""work-est-col"">
+                    <div class=""lbl"">Time used vs. estimate</div>
+                    <div class=""val"">{emp.TimeUsedVsEstimatePercent:F1}%</div>
+                </div>
+            </div>
+        </div>
+        <div class=""work-subtext"">
+            Tracked time is based on recorded task work sessions. It represents time logged in the system, not necessarily the employee's full office attendance hours.
+        </div>
+
+        <div class=""sec-title""><span class=""dash"">—</span> {trendTitle}</div>
+        <div class=""sec-sub"">{trendSubtitle}</div>
+
+        <div class=""weekly-cards-grid"" style=""grid-template-columns: repeat({trends.Count}, 1fr);"">");
+
+                foreach (var w in trends)
+                {
+                    sb.Append($@"
+            <div class=""week-card-box"">
+                <div class=""week-card-num"">{w.CompletedCount}</div>
+                <div class=""week-card-lbl"">{w.WeekLabel.ToUpper()}</div>
+            </div>");
+                }
+
+                sb.Append($@"
+        </div>
+
+        <table class=""weekly-table"">
+            <thead>
+                <tr>
+                    <th>{colHeader}</th>
+                    <th>ASSIGNED</th>
+                    <th>COMPLETED</th>
+                    <th>TRACKED TIME</th>
+                </tr>
+            </thead>
+            <tbody>");
+
+                foreach (var w in trends)
+                {
+                    sb.Append($@"
+                <tr>
+                    <td>{w.WeekLabel}</td>
+                    <td>{w.AssignedCount}</td>
+                    <td>{w.CompletedCount}</td>
+                    <td>{w.FormattedTrackedTime}</td>
+                </tr>");
+                }
+
+                sb.Append($@"
+            </tbody>
+        </table>
+
+        <div class=""info-card"">
+            <h4>HOW TO READ THIS REPORT</h4>
+            <p><strong>Completed:</strong> Tasks marked complete.</p>
+            <p><strong>Overdue:</strong> Tasks past their due date and still incomplete at report cut-off.</p>
+            <p><strong>Active-day average:</strong> Total tracked time divided by days with at least one time entry.</p>
+            <p><strong>Time vs. estimate:</strong> Logged time compared with planned task estimates; not a standalone productivity score.</p>
+        </div>
+
+        <div class=""disclaimer-text"">
+            SAMPLE REPORT • All figures shown are illustrative. Replace with verified employee task and time-log data before production use.
+        </div>
+
+        <div class=""page-running-hdr"" style=""margin-top: 14px; margin-bottom: 0;"">
+            <span>TASK MANAGEMENT SYSTEM / CONFIDENTIAL</span>
+            <span>{pageCounter}</span>
+        </div>
+    </div>");
+
+                pageCounter++;
+            }
+
+            sb.Append(@"
 </body>
 </html>");
 

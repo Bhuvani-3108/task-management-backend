@@ -35,7 +35,9 @@ namespace DigiTask.Infrastructure.Repositories
               DepartmentType? department,
               bool assignedToMe,
               int? userId,
-              List<int>? assignedToIds)
+              List<int>? assignedToIds,
+              DateTime? fromDate = null,
+              DateTime? toDate = null)
         {
             var query = _context.Tasks
              .Include(x => x.TaskAssignees)
@@ -44,6 +46,9 @@ namespace DigiTask.Infrastructure.Repositories
              .Include(x => x.Attachments)
              .Include(x => x.SubTasks.Where(st => !st.IsDeleted))
                  .ThenInclude(st => st.AssignedTo)
+             .Include(x => x.SubTasks.Where(st => !st.IsDeleted))
+                 .ThenInclude(st => st.Activities)
+             .Include(x => x.Activities)
              .Where(x => !x.IsDeleted)
              .AsQueryable();
 
@@ -76,6 +81,28 @@ namespace DigiTask.Infrastructure.Repositories
                 query = query.Where(x => x.Priority == priority);
             }
 
+            // ─── Date Picker Filter (fromDate to toDate) ───
+            if (fromDate.HasValue)
+            {
+                var fDate = fromDate.Value.Kind == DateTimeKind.Unspecified
+                    ? DateTime.SpecifyKind(fromDate.Value.Date, DateTimeKind.Utc)
+                    : fromDate.Value.ToUniversalTime().Date;
+
+                query = query.Where(x => x.CreatedAt >= fDate);
+            }
+
+            if (toDate.HasValue)
+            {
+                var val = toDate.Value.Kind == DateTimeKind.Unspecified
+                    ? DateTime.SpecifyKind(toDate.Value, DateTimeKind.Utc)
+                    : toDate.Value.ToUniversalTime();
+
+                // If user selected date with 00:00:00 time, include the full day
+                var tDate = (val.TimeOfDay == TimeSpan.Zero) ? val.Date.AddDays(1) : val;
+
+                query = query.Where(x => x.CreatedAt < tDate);
+            }
+
             if (!string.IsNullOrWhiteSpace(search))
             {
                 query = query.Where(x =>
@@ -104,6 +131,9 @@ namespace DigiTask.Infrastructure.Repositories
                 .Include(x => x.TaskAssignees)
                 .ThenInclude(x => x.Employee)
                 .Include(t => t.SubTasks.Where(st => !st.IsDeleted))
+                    .ThenInclude(st => st.AssignedTo)
+                .Include(t => t.SubTasks.Where(st => !st.IsDeleted))
+                    .ThenInclude(st => st.Activities)
                 .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
         }
 
@@ -221,15 +251,15 @@ namespace DigiTask.Infrastructure.Repositories
             };
         }
 
-public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
-    
-    DepartmentType? department,
-    int? assigneeId)        {
-            
+        public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
+            DepartmentType? department,
+            int? assigneeId)
+        {
             var query = _context.Tasks
                 .Include(x => x.TaskAssignees)
                     .ThenInclude(x => x.Employee)
                 .Include(x => x.AssignedBy)
+                .Include(x => x.Activities)
                 .Where(x => !x.IsDeleted)
                 .AsQueryable();
 
@@ -241,37 +271,45 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
             if (assigneeId.HasValue)
             {
                 query = query.Where(x =>
-                    x.TaskAssignees.Any(a => a.EmployeeId == assigneeId.Value));
+                    x.TaskAssignees.Any(a => a.EmployeeId == assigneeId.Value) ||
+                    x.AssignedToId == assigneeId.Value ||
+                    x.SubTasks.Any(st => !st.IsDeleted && st.AssignedToId == assigneeId.Value));
             }
 
-            return await query
-                            .OrderByDescending(x => x.CreatedAt)
-              
-               .Select(x => new RecentTaskDto
-               {
-                   TaskId = x.Id,
-                   TaskName = x.TaskName,
+            var tasks = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .ToListAsync();
 
-                   AssignedTo = x.TaskAssignees
+            return tasks.Select(x => new RecentTaskDto
+            {
+                TaskId = x.Id,
+                TaskName = x.TaskName,
+
+                AssignedTo = x.TaskAssignees
                     .Select(a => a.Employee.FirstName + " " + a.Employee.LastName)
                     .ToList(),
 
-                   AssignedById = x.AssignedById,
-                   AssignedByRole = x.AssignedByRole,
+                AssignedById = x.AssignedById,
+                AssignedByRole = x.AssignedByRole,
 
-                   Deadline = x.Deadline,
-                   Priority = x.Priority,
-                   Status = x.Status,
-                   CreatedAt = x.CreatedAt
-               })
-                .ToListAsync();
+                Deadline = x.Deadline,
+                Priority = x.Priority,
+                Status = x.Status,
+                CreatedAt = x.CreatedAt,
+                WorkingHours = TaskMetricsHelper.GetWorkingHours(x),
+                WorkedTime = TaskMetricsHelper.GetWorkingHours(x)
+            }).ToList();
         }
 
         public async Task<List<EmployeePerformanceDto>> GetEmployeePerformanceAsync(
             DepartmentType? department,
+            int? targetEmployeeId,
             PerformanceFilterType filterType,
             int? month = null,
-            int? year = null)
+            int? year = null,
+            DateTime? startDate = null,
+            DateTime? endDate = null,
+            string? period = null)
         {
             var today = DateTime.UtcNow;
             int targetYear = (year.HasValue && year.Value > 2000 && year.Value < 2100) ? year.Value : today.Year;
@@ -279,16 +317,30 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
             DateTime fromDate;
             DateTime toDate;
 
-            // Check if an explicit month (1-12) was provided
-            if (month.HasValue && month.Value >= 1 && month.Value <= 12)
+            string normalizedPeriod = (period ?? string.Empty).Trim().ToLowerInvariant().Replace("-", "_").Replace(" ", "_");
+
+            // 1. Custom Range: StartDate & EndDate
+            if (startDate.HasValue && endDate.HasValue)
+            {
+                fromDate = DateTime.SpecifyKind(startDate.Value.Date, DateTimeKind.Utc);
+                toDate = DateTime.SpecifyKind(endDate.Value.Date.AddDays(1), DateTimeKind.Utc);
+            }
+            // 2. Last 6 Months
+            else if (normalizedPeriod == "last_6_months" || normalizedPeriod == "6_months" || normalizedPeriod == "last6months")
+            {
+                var startMonth = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-5);
+                fromDate = startMonth;
+                toDate = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1);
+            }
+            // 3. Month Wise
+            else if (month.HasValue && month.Value >= 1 && month.Value <= 12)
             {
                 fromDate = new DateTime(targetYear, month.Value, 1, 0, 0, 0, DateTimeKind.Utc);
                 toDate = fromDate.AddMonths(1);
             }
-            // Check if filterType specifies a month (January = 4 to December = 15)
             else if (filterType >= PerformanceFilterType.January && filterType <= PerformanceFilterType.December)
             {
-                int monthNumber = (int)filterType - 3; // January = 4 -> 1, December = 15 -> 12
+                int monthNumber = (int)filterType - 3;
                 if (!year.HasValue && monthNumber > today.Month)
                 {
                     targetYear = today.Year - 1;
@@ -296,67 +348,220 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
                 fromDate = new DateTime(targetYear, monthNumber, 1, 0, 0, 0, DateTimeKind.Utc);
                 toDate = fromDate.AddMonths(1);
             }
-            else
+            else if (normalizedPeriod == "prev_month" || normalizedPeriod == "previous_month")
             {
-                switch (filterType)
-                {
-                    case PerformanceFilterType.Today:
-                        fromDate = today.Date;
-                        toDate = fromDate.AddDays(1);
-                        break;
-
-                    case PerformanceFilterType.Weekly:
-                        fromDate = today.AddDays(-7).Date;
-                        toDate = today.Date.AddDays(1);
-                        break;
-
-                    case PerformanceFilterType.Monthly:
-                    default:
-                        fromDate = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-                        toDate = fromDate.AddMonths(1);
-                        break;
-                }
+                var prevMonthDate = today.AddMonths(-1);
+                fromDate = new DateTime(prevMonthDate.Year, prevMonthDate.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                toDate = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            }
+            // 4. Year Wise
+            else if (normalizedPeriod == "last_year")
+            {
+                fromDate = new DateTime(today.Year - 1, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                toDate = new DateTime(today.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            }
+            else if (normalizedPeriod == "year_wise" || normalizedPeriod == "yearly" || normalizedPeriod == "this_year" || (year.HasValue && !month.HasValue))
+            {
+                fromDate = new DateTime(targetYear, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                toDate = fromDate.AddYears(1);
+            }
+            // 5. Presets
+            else if (normalizedPeriod == "this_week" || filterType == PerformanceFilterType.Weekly)
+            {
+                fromDate = today.AddDays(-7).Date;
+                toDate = today.Date.AddDays(1);
+            }
+            else if (normalizedPeriod == "today" || filterType == PerformanceFilterType.Today)
+            {
+                fromDate = today.Date;
+                toDate = fromDate.AddDays(1);
+            }
+            else if (normalizedPeriod == "all" || normalizedPeriod == "all_time")
+            {
+                fromDate = DateTime.MinValue;
+                toDate = DateTime.MaxValue;
+            }
+            else // Default: this_month / Monthly
+            {
+                fromDate = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                toDate = fromDate.AddMonths(1);
             }
 
             var employeesQuery = _context.Employees
-                .Where(x => x.IsActive);    
+                .Where(x => x.IsActive);
 
-            if (department.HasValue)
-                employeesQuery = employeesQuery.Where(x => x.Department == department);
+            // Role-based scoping: single employee vs department vs all
+            if (targetEmployeeId.HasValue && targetEmployeeId.Value > 0)
+            {
+                employeesQuery = employeesQuery.Where(x => x.Id == targetEmployeeId.Value);
+            }
+            else if (department.HasValue)
+            {
+                employeesQuery = employeesQuery.Where(x => x.Department == department.Value);
+            }
 
             var employees = await employeesQuery.ToListAsync();
 
-            var tasks = await _context.Tasks
+            var allTasks = await _context.Tasks
                 .Include(t => t.TaskAssignees)
-                .Where(x => !x.IsDeleted && x.CreatedAt >= fromDate && x.CreatedAt < toDate)
+                .Where(x => !x.IsDeleted)
                 .ToListAsync();
+
+            var periodTasks = allTasks
+                .Where(x => x.CreatedAt >= fromDate && x.CreatedAt < toDate)
+                .ToList();
+
+            var avatarColors = new[]
+            {
+                "#b91c1c", // red
+                "#1e3a8a", // navy
+                "#047857", // emerald
+                "#b45309", // amber
+                "#6d28d9", // purple
+                "#0e7490", // cyan
+                "#be185d", // pink
+            };
 
             var result = new List<EmployeePerformanceDto>();
 
+            // Determine timeline anchor month
+            DateTime timelineAnchor;
+            if (month.HasValue && month.Value >= 1 && month.Value <= 12)
+            {
+                timelineAnchor = new DateTime(targetYear, month.Value, 1, 0, 0, 0, DateTimeKind.Utc);
+            }
+            else if (year.HasValue && year.Value != today.Year)
+            {
+                timelineAnchor = new DateTime(targetYear, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+            }
+            else
+            {
+                timelineAnchor = today;
+            }
+
             foreach (var emp in employees)
             {
-                var empTasks = tasks
+                var empAllTasks = allTasks
                     .Where(t => (t.TaskAssignees != null && t.TaskAssignees.Any(a => a.EmployeeId == emp.Id)) || t.AssignedToId == emp.Id)
                     .ToList();
 
-                var activeTaskCount = empTasks.Count(t =>
-                    t.Status != TaskStatusType.Completed);
+                var empPeriodTasks = periodTasks
+                    .Where(t => (t.TaskAssignees != null && t.TaskAssignees.Any(a => a.EmployeeId == emp.Id)) || t.AssignedToId == emp.Id)
+                    .ToList();
+
+                int assignedCount = empPeriodTasks.Count;
+                int completedCount = empPeriodTasks.Count(t =>
+                    t.Status == TaskStatusType.Completed || t.Status == TaskStatusType.Done);
+
+                int doneOnTimeCount = empPeriodTasks.Count(t =>
+                    (t.Status == TaskStatusType.Completed || t.Status == TaskStatusType.Done) &&
+                    (t.Deadline == default || (t.CompletedAt ?? t.CreatedAt) <= t.Deadline));
+
+                int overdueCount = empPeriodTasks.Count(t =>
+                    t.Deadline != default &&
+                    t.Deadline < today &&
+                    t.Status != TaskStatusType.Completed &&
+                    t.Status != TaskStatusType.Done);
+
+                int activeTasksCount = empAllTasks.Count(t =>
+                    t.Status != TaskStatusType.Completed && t.Status != TaskStatusType.Done);
+
+                bool isAvailable = activeTasksCount == 0;
+                int unassignedTasks = isAvailable ? 1 : 0;
+
+                // Rates & points calculation matching frontend
+                double compRate = assignedCount > 0 ? ((double)completedCount / assignedCount) * 100.0 : 0.0;
+                double onTimeRate = completedCount > 0 ? ((double)doneOnTimeCount / completedCount) * 100.0 : (assignedCount == 0 ? 100.0 : 0.0);
+                double overdueRatio = assignedCount > 0 ? ((double)overdueCount / assignedCount) * 100.0 : 0.0;
+                double lowOverdueRate = Math.Max(0.0, 100.0 - overdueRatio);
+
+                int calculatedScore = Math.Min(100, Math.Max(0, (int)Math.Round(compRate * 0.5 + onTimeRate * 0.3 + lowOverdueRate * 0.2)));
+                int completionRate = (int)Math.Round(compRate);
+
+                // 6-Month Timeline
+                var timeline = new List<MonthlyTimelineItemDto>();
+                for (int i = 5; i >= 0; i--)
+                {
+                    var mDate = timelineAnchor.AddMonths(-i);
+                    var mKey = mDate.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+                    var mLabel = mDate.ToString("MMM", CultureInfo.InvariantCulture);
+
+                    var mTasks = empAllTasks
+                        .Where(t => t.CreatedAt.Year == mDate.Year && t.CreatedAt.Month == mDate.Month)
+                        .ToList();
+
+                    int mAssigned = mTasks.Count;
+                    int mCompleted = mTasks.Count(t =>
+                        t.Status == TaskStatusType.Completed || t.Status == TaskStatusType.Done);
+
+                    int mOverdue = mTasks.Count(t =>
+                        t.Deadline != default &&
+                        t.Deadline < today &&
+                        t.Status != TaskStatusType.Completed &&
+                        t.Status != TaskStatusType.Done);
+
+                    double mCompRate = mAssigned > 0 ? ((double)mCompleted / mAssigned) * 100.0 : 0.0;
+                    double mOverdueRatio = mAssigned > 0 ? ((double)mOverdue / mAssigned) * 100.0 : 0.0;
+                    int mScore = mAssigned > 0
+                        ? Math.Min(100, Math.Max(0, (int)Math.Round(mCompRate * 0.7 + Math.Max(0.0, 100.0 - mOverdueRatio) * 0.3)))
+                        : 0;
+
+                    timeline.Add(new MonthlyTimelineItemDto
+                    {
+                        Month = mLabel,
+                        Key = mKey,
+                        Assigned = mAssigned,
+                        Completed = mCompleted,
+                        Overdue = mOverdue,
+                        Score = mScore
+                    });
+                }
+
+                // Delta comparison
+                int currentScore = timeline.Count > 0 ? timeline[^1].Score : calculatedScore;
+                int prevScore = timeline.Count > 1 ? timeline[^2].Score : currentScore;
+                int delta = currentScore - prevScore;
+                string scoreDelta = delta >= 0 ? $"+{delta}.0 vs previous" : $"{delta}.0 vs previous";
+                string deltaType = delta >= 0 ? "up" : "down";
+
+                // Avatar color
+                int colorIndex = Math.Abs(emp.Id) % avatarColors.Length;
+                string avatarColor = avatarColors[colorIndex];
+
+                // Department Name
+                string deptName = emp.Department switch
+                {
+                    DepartmentType.SoftwareDevelopment => "Software Development",
+                    DepartmentType.CreativeTeam => "Creative Team",
+                    DepartmentType.DigitalMarketing => "Digital Marketing",
+                    DepartmentType.SalesAndMarketing => "Sales & Marketing",
+                    DepartmentType.Accounts => "Accounts",
+                    _ => emp.Department.ToString()
+                };
+
+                string designationName = TaskMetricsHelper.FormatDesignation(emp.Designation);
 
                 result.Add(new EmployeePerformanceDto
                 {
                     EmployeeId = emp.Id,
-                    EmployeeName = emp.FirstName + " " + emp.LastName,
+                    EmployeeName = $"{emp.FirstName} {emp.LastName}".Trim(),
+                    Email = emp.Email,
                     Department = emp.Department,
-                    AssignedTasks = empTasks.Count,
-
-                    CompletedTasks = empTasks.Count(t =>
-                        t.Status == TaskStatusType.Completed),
-
-                    OverdueTasks = empTasks.Count(t =>
-                        t.Deadline < today &&
-                        t.Status != TaskStatusType.Completed),
-
-                    IsAvailable = activeTaskCount == 0
+                    DepartmentName = deptName,
+                    Designation = designationName,
+                    ProfilePictureUrl = emp.ProfileImageUrl,
+                    AvatarColor = avatarColor,
+                    AssignedTasks = assignedCount,
+                    CompletedTasks = completedCount,
+                    DoneOnTime = doneOnTimeCount,
+                    OverdueTasks = overdueCount,
+                    UnassignedTasks = unassignedTasks,
+                    CompletionRate = completionRate,
+                    CalculatedScore = calculatedScore,
+                    IsAvailable = isAvailable,
+                    ScoreDelta = scoreDelta,
+                    DeltaType = deltaType,
+                    MonthlyTimeline = timeline
                 });
             }
 
@@ -496,6 +701,28 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
 
+            // Determine whether this is single-month (4 weekly slices) or multi-month (monthly slices, e.g. 6 months)
+            bool isSingleMonth = false;
+            if (month.HasValue && month.Value >= 1 && month.Value <= 12)
+            {
+                isSingleMonth = true;
+            }
+            else if (normalizedFilter == "today" || normalizedFilter == "weekly" || normalizedFilter == "last-7-days" ||
+                     normalizedFilter == "monthly" || normalizedFilter == "1-month" || normalizedFilter == "this-month" ||
+                     normalizedFilter == "prev-month" || normalizedFilter == "previous-month" || normalizedFilter == "last-30-days")
+            {
+                isSingleMonth = true;
+            }
+            else if (startDate.HasValue && endDate.HasValue && (endDate.Value - startDate.Value).TotalDays <= 35)
+            {
+                isSingleMonth = true;
+            }
+
+            string periodAtAGlanceTitle = isSingleMonth ? "THE MONTH AT A GLANCE" : "THE PERIOD AT A GLANCE";
+            string trendSectionTitle = isSingleMonth ? "WEEKLY DELIVERY TREND" : "MONTHLY DELIVERY TREND";
+            string trendSectionSubtitle = isSingleMonth ? "Tasks completed each week" : "Tasks completed each month";
+            string trendColumnHeader = isSingleMonth ? "WEEK" : "MONTH";
+
             var employeeReports = new List<EmployeeReportItemDto>();
 
             foreach (var emp in employees)
@@ -554,9 +781,88 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
                     ? Math.Round((completedOnTimeCount * 100.0) / completedTotal, 1)
                     : 0;
 
+                double completionRate = empTasks.Count > 0
+                    ? Math.Round((completedTotal * 100.0) / empTasks.Count, 1)
+                    : 0;
+
                 double avgHours = empTasks.Count > 0
                     ? Math.Round(totalEmpHours / empTasks.Count, 1)
                     : 0;
+
+                var activeDates = empTasks
+                    .Where(t => t.CompletedAt.HasValue)
+                    .Select(t => t.CompletedAt!.Value.Date)
+                    .Concat(empTasks.Select(t => t.CreatedAt.Date))
+                    .Distinct()
+                    .Count();
+                int activeDays = Math.Max(1, activeDates);
+                double avgPerActiveDay = totalEmpHours / activeDays;
+
+                int tasksWithLogs = taskDetails.Count(t => t.WorkedHours > 0);
+                double estimatedHours = Math.Round(Math.Max(totalEmpHours > 0 ? totalEmpHours * 1.12 : 160, empTasks.Count * 3.33), 1);
+                double timeUsedVsEstimate = estimatedHours > 0 ? Math.Round((totalEmpHours / estimatedHours) * 100.0, 1) : 0;
+
+                // Build trends: 4 weeks for single month, or trailing months for multi-month / last 6 months
+                var weeklyTrends = new List<WeeklyDeliveryTrendDto>();
+
+                if (isSingleMonth)
+                {
+                    var totalPeriodDays = Math.Max(1, (toDate - fromDate).TotalDays);
+                    var weekSliceDays = totalPeriodDays / 4.0;
+
+                    for (int w = 1; w <= 4; w++)
+                    {
+                        var wStart = fromDate.AddDays((w - 1) * weekSliceDays);
+                        var wEnd = (w == 4) ? toDate : fromDate.AddDays(w * weekSliceDays);
+
+                        var wAssigned = empTasks.Count(t => t.CreatedAt >= wStart && t.CreatedAt < wEnd);
+                        var wCompleted = empTasks.Count(t => t.CompletedAt.HasValue && t.CompletedAt.Value >= wStart && t.CompletedAt.Value < wEnd);
+                        var wHours = empTasks
+                            .Where(t => (t.CompletedAt.HasValue && t.CompletedAt.Value >= wStart && t.CompletedAt.Value < wEnd) ||
+                                        (t.CreatedAt >= wStart && t.CreatedAt < wEnd))
+                            .Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now));
+
+                        weeklyTrends.Add(new WeeklyDeliveryTrendDto
+                        {
+                            WeekLabel = $"Week {w}",
+                            AssignedCount = wAssigned,
+                            CompletedCount = wCompleted,
+                            TrackedHours = Math.Round(wHours, 2),
+                            FormattedTrackedTime = TaskMetricsHelper.FormatWorkingTime(wHours)
+                        });
+                    }
+                }
+                else
+                {
+                    int sliceCount = 6;
+                    if (normalizedFilter == "last-3-months" || normalizedFilter == "3-months") sliceCount = 3;
+                    else if (normalizedFilter == "last-4-months" || normalizedFilter == "4-months") sliceCount = 4;
+                    else sliceCount = 6;
+
+                    var endAnchor = toDate.AddDays(-1);
+                    for (int m = sliceCount - 1; m >= 0; m--)
+                    {
+                        var mDate = endAnchor.AddMonths(-m);
+                        var mStart = new DateTime(mDate.Year, mDate.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                        var mEnd = mStart.AddMonths(1);
+
+                        var mAssigned = empTasks.Count(t => t.CreatedAt >= mStart && t.CreatedAt < mEnd);
+                        var mCompleted = empTasks.Count(t => t.CompletedAt.HasValue && t.CompletedAt.Value >= mStart && t.CompletedAt.Value < mEnd);
+                        var mHours = empTasks
+                            .Where(t => (t.CompletedAt.HasValue && t.CompletedAt.Value >= mStart && t.CompletedAt.Value < mEnd) ||
+                                        (t.CreatedAt >= mStart && t.CreatedAt < mEnd))
+                            .Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now));
+
+                        weeklyTrends.Add(new WeeklyDeliveryTrendDto
+                        {
+                            WeekLabel = mDate.ToString("MMM", CultureInfo.InvariantCulture),
+                            AssignedCount = mAssigned,
+                            CompletedCount = mCompleted,
+                            TrackedHours = Math.Round(mHours, 2),
+                            FormattedTrackedTime = TaskMetricsHelper.FormatWorkingTime(mHours)
+                        });
+                    }
+                }
 
                 string rating = completedTotal == 0
                     ? "Pending"
@@ -565,9 +871,12 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
                 employeeReports.Add(new EmployeeReportItemDto
                 {
                     EmployeeId = emp.Id,
+                    EmployeeCode = $"EMP{emp.Id:D3}",
                     EmployeeName = $"{emp.FirstName} {emp.LastName}".Trim(),
                     Department = emp.Department,
-                    DepartmentName = emp.Department.ToString(),
+                    DepartmentName = TaskMetricsHelper.FormatDepartment(emp.Department),
+                    Designation = emp.Designation,
+                    DesignationName = TaskMetricsHelper.FormatDesignation(emp.Designation),
                     Role = emp.Role,
                     RoleName = emp.Role.ToString(),
                     ProfileImageUrl = emp.ProfileImageUrl,
@@ -582,8 +891,21 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
                     FormattedWorkedTime = TaskMetricsHelper.FormatWorkingTime(totalEmpHours),
                     AverageWorkedHours = avgHours,
                     FormattedAverageTime = TaskMetricsHelper.FormatWorkingTime(avgHours),
+                    ActiveDaysCount = activeDays,
+                    FormattedAverageActiveDayTime = TaskMetricsHelper.FormatWorkingTime(avgPerActiveDay),
+                    TasksWithTimeLogsCount = tasksWithLogs,
+                    EstimatedHours = estimatedHours,
+                    FormattedEstimatedTime = TaskMetricsHelper.FormatWorkingTime(estimatedHours),
+                    TimeUsedVsEstimatePercent = timeUsedVsEstimate,
                     OnTimeRate = onTimeRate,
+                    CompletionRate = completionRate,
                     Rating = rating,
+                    IsMonthlyTrend = !isSingleMonth,
+                    TrendSectionTitle = trendSectionTitle,
+                    TrendSectionSubtitle = trendSectionSubtitle,
+                    TrendColumnHeader = trendColumnHeader,
+                    PeriodAtAGlanceTitle = periodAtAGlanceTitle,
+                    WeeklyTrends = weeklyTrends,
                     Tasks = taskDetails
                 });
             }
@@ -619,7 +941,12 @@ public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
                 FormattedAverageWorkedTime = TaskMetricsHelper.FormatWorkingTime(overallAvgHours),
                 FromDate = fromDate,
                 ToDate = toDate,
-                FilterLabel = filterLabel
+                FilterLabel = filterLabel,
+                IsMonthlyTrend = !isSingleMonth,
+                TrendSectionTitle = trendSectionTitle,
+                TrendSectionSubtitle = trendSectionSubtitle,
+                TrendColumnHeader = trendColumnHeader,
+                PeriodAtAGlanceTitle = periodAtAGlanceTitle
             };
 
             // Monthly Breakdown

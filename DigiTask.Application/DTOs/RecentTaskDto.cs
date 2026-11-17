@@ -1,4 +1,4 @@
-﻿using DigiTask.Core.Enum;
+using DigiTask.Core.Enum;
 
 namespace DigiTask.Application.DTOs
 {
@@ -22,5 +22,8 @@ namespace DigiTask.Application.DTOs
         public TaskStatusType Status { get; set; }
 
         public DateTime CreatedAt { get; set; }
+
+        public string? WorkingHours { get; set; }
+        public string? WorkedTime { get; set; }
     }
 }

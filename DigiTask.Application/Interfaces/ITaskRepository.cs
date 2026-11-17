@@ -18,7 +18,9 @@ namespace DigiTask.Application.Interfaces
                DepartmentType? department,
                bool assignedToMe,
                int? userId,
-               List<int>? assignedToIds);
+               List<int>? assignedToIds,
+               DateTime? fromDate = null,
+               DateTime? toDate = null);
 
         Task<TaskEntity?> GetByIdAsync(int id);
 
@@ -43,9 +45,13 @@ namespace DigiTask.Application.Interfaces
 
         Task<List<EmployeePerformanceDto>> GetEmployeePerformanceAsync(
           DepartmentType? department,
+          int? targetEmployeeId,
           PerformanceFilterType filterType,
           int? month = null,
-          int? year = null);
+          int? year = null,
+          DateTime? startDate = null,
+          DateTime? endDate = null,
+          string? period = null);
 
         Task<TaskReportDto> GetTaskReportAsync(
             DepartmentType? department,

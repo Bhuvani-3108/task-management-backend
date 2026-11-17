@@ -49,6 +49,14 @@ namespace DigiTask.Application.Features.Reports.Queries.GetTaskReport
                 if (request.CurrentUserRole == RoleType.TeamLead)
                 {
                     department = currentEmployee.Department;
+                    if (employeeId.HasValue)
+                    {
+                        var targetEmp = await _employeeRepository.GetByIdAsync(employeeId.Value);
+                        if (targetEmp == null || targetEmp.Department != currentEmployee.Department)
+                        {
+                            employeeId = null;
+                        }
+                    }
                 }
                 else if (request.CurrentUserRole == RoleType.Employee)
                 {

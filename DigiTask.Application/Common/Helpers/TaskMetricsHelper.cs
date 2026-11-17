@@ -12,110 +12,303 @@ namespace DigiTask.Application.Common.Helpers
 
             bool isDone = IsTaskCompleted(newStatus);
             bool wasDone = IsTaskCompleted(oldStatus);
-            bool isWorkResumed = (newStatus == TaskStatusType.InProgress);
-            bool wasWorking = (oldStatus == TaskStatusType.InProgress);
 
-            if (isWorkResumed)
+            if (isDone)
             {
-                // Starting or re-opening work session
-                task.StartedAt = now;
-                if (wasDone)
-                {
-                    task.CompletedAt = null;
-                }
-            }
-            else if (isDone)
-            {
-                // Marking as completed (Done / Completed)
                 task.CompletedAt = now;
-                var sessionStart = task.StartedAt ?? task.CreatedAt;
-                if (now > sessionStart)
-                {
-                    var sessionHours = (now - sessionStart).TotalHours;
-                    task.WorkedHours = Math.Round((task.WorkedHours ?? 0) + sessionHours, 2);
-                }
-                task.StartedAt = null;
             }
-            else if (wasWorking)
+            else if (wasDone)
             {
-                // Transitioning out of InProgress (e.g. to OnHold, Pending, ToDo)
-                if (task.StartedAt.HasValue && now > task.StartedAt.Value)
-                {
-                    var sessionHours = (now - task.StartedAt.Value).TotalHours;
-                    task.WorkedHours = Math.Round((task.WorkedHours ?? 0) + sessionHours, 2);
-                }
-                task.StartedAt = null;
+                // Re-opened from completed state
+                task.CompletedAt = null;
+            }
+
+            if (newStatus == TaskStatusType.InProgress && task.StartedAt == null)
+            {
+                task.StartedAt = now;
             }
 
             task.Status = newStatus;
+            task.WorkedHours = Math.Round(CalculateWorkingTimeSpan(task, now).TotalHours, 2);
+        }
+
+        public static void ApplyStatusTransition(SubTaskEntity subTask, TaskStatusType newStatus, DateTime now)
+        {
+            var oldStatus = subTask.Status;
+            if (oldStatus == newStatus) return;
+
+            bool isDone = IsTaskCompleted(newStatus);
+            bool wasDone = IsTaskCompleted(oldStatus);
+
+            if (isDone)
+            {
+                subTask.CompletedAt = now;
+            }
+            else if (wasDone)
+            {
+                subTask.CompletedAt = null;
+            }
+
+            if (newStatus == TaskStatusType.InProgress && subTask.StartedAt == null)
+            {
+                subTask.StartedAt = now;
+            }
+
+            subTask.Status = newStatus;
+            subTask.WorkedHours = Math.Round(CalculateWorkingTimeSpan(subTask, now).TotalHours, 2);
+        }
+
+        public static TimeSpan CalculateWorkingTimeSpan(TaskEntity task, DateTime? asOf = null)
+        {
+            var now = asOf ?? DateTime.UtcNow;
+            var startTime = task.CreatedAt;
+
+            bool isCompleted = IsTaskCompleted(task.Status);
+            DateTime endTime = isCompleted
+                ? (task.CompletedAt ?? now)
+                : now;
+
+            if (isCompleted && !task.CompletedAt.HasValue && task.Activities != null)
+            {
+                var completedAct = task.Activities
+                    .Where(a => a.ActivityType == TaskActivityType.StatusChanged &&
+                                (a.NewValue == nameof(TaskStatusType.Completed) || a.NewValue == nameof(TaskStatusType.Done)))
+                    .OrderByDescending(a => a.CreatedAt)
+                    .FirstOrDefault();
+
+                if (completedAct != null)
+                {
+                    endTime = completedAct.CreatedAt;
+                }
+            }
+
+            if (endTime < startTime)
+            {
+                return TimeSpan.Zero;
+            }
+
+            if (task.Activities != null && task.Activities.Count > 0)
+            {
+                var statusChanges = task.Activities
+                    .Where(a => a.ActivityType == TaskActivityType.StatusChanged && a.CreatedAt >= startTime.AddSeconds(-5))
+                    .OrderBy(a => a.CreatedAt)
+                    .ToList();
+
+                if (statusChanges.Count > 0)
+                {
+                    TimeSpan activeTime = TimeSpan.Zero;
+                    var currentTime = startTime;
+
+                    TaskStatusType currentStatus = TaskStatusType.ToDo;
+                    if (Enum.TryParse<TaskStatusType>(statusChanges[0].OldValue, true, out var initialParsed))
+                    {
+                        currentStatus = initialParsed;
+                    }
+
+                    foreach (var act in statusChanges)
+                    {
+                        var changeTime = act.CreatedAt;
+                        if (changeTime > endTime)
+                        {
+                            changeTime = endTime;
+                        }
+
+                        if (changeTime > currentTime)
+                        {
+                            if (currentStatus != TaskStatusType.OnHold)
+                            {
+                                activeTime += (changeTime - currentTime);
+                            }
+                        }
+
+                        currentTime = changeTime;
+
+                        if (Enum.TryParse<TaskStatusType>(act.NewValue, true, out var newStatus))
+                        {
+                            currentStatus = newStatus;
+                        }
+
+                        if (currentTime >= endTime)
+                        {
+                            break;
+                        }
+                    }
+
+                    if (currentTime < endTime)
+                    {
+                        if (currentStatus != TaskStatusType.OnHold && !IsTaskCompleted(currentStatus))
+                        {
+                            activeTime += (endTime - currentTime);
+                        }
+                    }
+
+                    return activeTime;
+                }
+            }
+
+            if (task.Status == TaskStatusType.OnHold)
+            {
+                return TimeSpan.Zero;
+            }
+
+            return (endTime - startTime);
+        }
+
+        public static TimeSpan CalculateWorkingTimeSpan(SubTaskEntity subTask, DateTime? asOf = null)
+        {
+            var now = asOf ?? DateTime.UtcNow;
+            var startTime = subTask.CreatedAt;
+
+            bool isCompleted = IsTaskCompleted(subTask.Status);
+            DateTime endTime = isCompleted
+                ? (subTask.CompletedAt ?? now)
+                : now;
+
+            if (isCompleted && !subTask.CompletedAt.HasValue && subTask.Activities != null)
+            {
+                var completedAct = subTask.Activities
+                    .Where(a => a.ActivityType == SubTaskActivityType.StatusChanged &&
+                                (a.NewValue == nameof(TaskStatusType.Completed) || a.NewValue == nameof(TaskStatusType.Done)))
+                    .OrderByDescending(a => a.CreatedAt)
+                    .FirstOrDefault();
+
+                if (completedAct != null)
+                {
+                    endTime = completedAct.CreatedAt;
+                }
+            }
+
+            if (endTime < startTime)
+            {
+                return TimeSpan.Zero;
+            }
+
+            if (subTask.Activities != null && subTask.Activities.Count > 0)
+            {
+                var statusChanges = subTask.Activities
+                    .Where(a => a.ActivityType == SubTaskActivityType.StatusChanged && a.CreatedAt >= startTime.AddSeconds(-5))
+                    .OrderBy(a => a.CreatedAt)
+                    .ToList();
+
+                if (statusChanges.Count > 0)
+                {
+                    TimeSpan activeTime = TimeSpan.Zero;
+                    var currentTime = startTime;
+
+                    TaskStatusType currentStatus = TaskStatusType.ToDo;
+                    if (Enum.TryParse<TaskStatusType>(statusChanges[0].OldValue, true, out var initialParsed))
+                    {
+                        currentStatus = initialParsed;
+                    }
+
+                    foreach (var act in statusChanges)
+                    {
+                        var changeTime = act.CreatedAt;
+                        if (changeTime > endTime)
+                        {
+                            changeTime = endTime;
+                        }
+
+                        if (changeTime > currentTime)
+                        {
+                            if (currentStatus != TaskStatusType.OnHold)
+                            {
+                                activeTime += (changeTime - currentTime);
+                            }
+                        }
+
+                        currentTime = changeTime;
+
+                        if (Enum.TryParse<TaskStatusType>(act.NewValue, true, out var newStatus))
+                        {
+                            currentStatus = newStatus;
+                        }
+
+                        if (currentTime >= endTime)
+                        {
+                            break;
+                        }
+                    }
+
+                    if (currentTime < endTime)
+                    {
+                        if (currentStatus != TaskStatusType.OnHold && !IsTaskCompleted(currentStatus))
+                        {
+                            activeTime += (endTime - currentTime);
+                        }
+                    }
+
+                    return activeTime;
+                }
+            }
+
+            if (subTask.Status == TaskStatusType.OnHold)
+            {
+                return TimeSpan.Zero;
+            }
+
+            return (endTime - startTime);
+        }
+
+        public static string FormatWorkingHours(TimeSpan timeSpan)
+        {
+            if (timeSpan <= TimeSpan.Zero)
+            {
+                return "0 mins";
+            }
+
+            int totalMinutes = (int)Math.Floor(timeSpan.TotalMinutes);
+            if (totalMinutes <= 0)
+            {
+                return "0 mins";
+            }
+
+            int days = totalMinutes / (24 * 60);
+            int remainingMinutes = totalMinutes % (24 * 60);
+            int hours = remainingMinutes / 60;
+            int minutes = remainingMinutes % 60;
+
+            var parts = new List<string>();
+
+            if (days > 0)
+            {
+                parts.Add(days == 1 ? "1 day" : $"{days} days");
+            }
+
+            if (hours > 0)
+            {
+                parts.Add(hours == 1 ? "1 hr" : $"{hours} hrs");
+            }
+
+            if (minutes > 0)
+            {
+                parts.Add(minutes == 1 ? "1 min" : $"{minutes} mins");
+            }
+
+            if (parts.Count == 0)
+            {
+                return "0 mins";
+            }
+
+            return string.Join(" ", parts);
+        }
+
+        public static string GetWorkingHours(TaskEntity task, DateTime? asOf = null)
+        {
+            var span = CalculateWorkingTimeSpan(task, asOf);
+            return FormatWorkingHours(span);
+        }
+
+        public static string GetWorkingHours(SubTaskEntity subTask, DateTime? asOf = null)
+        {
+            var span = CalculateWorkingTimeSpan(subTask, asOf);
+            return FormatWorkingHours(span);
         }
 
         public static double CalculateTotalWorkingHours(TaskEntity task, DateTime? asOf = null)
         {
-            var now = asOf ?? DateTime.UtcNow;
-            double hours = task.WorkedHours ?? 0;
-
-            // If currently in progress, add active ongoing session
-            if (task.Status == TaskStatusType.InProgress && task.StartedAt.HasValue && now > task.StartedAt.Value)
-            {
-                hours += (now - task.StartedAt.Value).TotalHours;
-            }
-            else if (hours == 0)
-            {
-                // Fallback for existing historical data: inspect activity log
-                if (task.Activities != null && task.Activities.Count > 0)
-                {
-                    var statusActivities = task.Activities
-                        .Where(a => a.ActivityType == TaskActivityType.StatusChanged)
-                        .OrderBy(a => a.CreatedAt)
-                        .ToList();
-
-                    if (statusActivities.Count > 0)
-                    {
-                        DateTime? sessionStart = null;
-                        double recomputed = 0;
-
-                        foreach (var act in statusActivities)
-                        {
-                            var newSt = act.NewValue;
-                            if (newSt == nameof(TaskStatusType.InProgress))
-                            {
-                                sessionStart = act.CreatedAt;
-                            }
-                            else if ((newSt == nameof(TaskStatusType.Done) || newSt == nameof(TaskStatusType.Completed)) && sessionStart.HasValue)
-                            {
-                                recomputed += (act.CreatedAt - sessionStart.Value).TotalHours;
-                                sessionStart = null;
-                            }
-                            else if (sessionStart.HasValue)
-                            {
-                                recomputed += (act.CreatedAt - sessionStart.Value).TotalHours;
-                                sessionStart = null;
-                            }
-                        }
-
-                        if (sessionStart.HasValue && task.Status == TaskStatusType.InProgress)
-                        {
-                            recomputed += (now - sessionStart.Value).TotalHours;
-                        }
-
-                        if (recomputed > 0) return Math.Round(recomputed, 2);
-                    }
-                }
-
-                // If completed but no hours were logged
-                if (IsTaskCompleted(task.Status))
-                {
-                    var finishDate = task.CompletedAt ?? task.Deadline;
-                    if (finishDate > task.CreatedAt)
-                    {
-                        var totalSpan = (finishDate - task.CreatedAt).TotalHours;
-                        return Math.Round(Math.Max(0.1, totalSpan), 2);
-                    }
-                }
-            }
-
-            return Math.Round(Math.Max(0, hours), 2);
+            var span = CalculateWorkingTimeSpan(task, asOf);
+            return Math.Round(span.TotalHours, 2);
         }
 
         public static bool IsTaskCompleted(TaskStatusType status) =>
@@ -152,5 +345,32 @@ namespace DigiTask.Application.Common.Helpers
             if (m == 0) return $"{h}h";
             return $"{h}h {m}m";
         }
+
+        public static string FormatDesignation(DesignationType designation) => designation switch
+        {
+            DesignationType.SeniorSoftwareDeveloper => "Senior Software Developer",
+            DesignationType.JuniorSoftwareDeveloper => "Software Developer",
+            DesignationType.Tester => "QA Tester",
+            DesignationType.UIUXDesigner => "UI/UX Designer",
+            DesignationType.GraphicDesigner => "Graphic Designer",
+            DesignationType.VideoEditor => "Video Editor",
+            DesignationType.SocialMediaManager => "Social Media Manager",
+            DesignationType.Executive => "Executive",
+            DesignationType.BusinessDevelopmentManager => "Business Development Manager",
+            DesignationType.BusinessExecutive => "Business Executive",
+            DesignationType.Telecaller => "Telecaller",
+            DesignationType.Accountant => "Accountant",
+            _ => designation.ToString()
+        };
+
+        public static string FormatDepartment(DepartmentType department) => department switch
+        {
+            DepartmentType.SoftwareDevelopment => "Development",
+            DepartmentType.CreativeTeam => "Creative Team",
+            DepartmentType.DigitalMarketing => "Digital Marketing",
+            DepartmentType.SalesAndMarketing => "Sales & Marketing",
+            DepartmentType.Accounts => "Accounts",
+            _ => department.ToString()
+        };
     }
 }

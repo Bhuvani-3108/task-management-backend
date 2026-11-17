@@ -1,4 +1,5 @@
-﻿using DigiTask.Application.DTOs;
+using DigiTask.Application.Common.Helpers;
+using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
 using MediatR;
 
@@ -55,18 +56,12 @@ namespace DigiTask.Application.Features.SubTasks.Queries.GetAllSubTasks
                     Priority = subTask.Priority,
                     Description = subTask.Description,
                     Status = subTask.Status,
-
-                    //CreatedAt = subTask.CreatedAt,
-                    //StartedAt = subTask.StartedAt,
-                    //CompletedAt = subTask.CompletedAt,
-
-                    //WorkedHours = subTask.WorkedHours,
-
-                    //WorkedTime = subTask.WorkedHours.HasValue
-                    //    ? TimeSpan.FromHours(
-                    //        subTask.WorkedHours.Value)
-                    //        .ToString(@"hh\:mm\:ss")
-                    //    : null
+                    CreatedAt = subTask.CreatedAt,
+                    StartedAt = subTask.StartedAt,
+                    CompletedAt = subTask.CompletedAt,
+                    WorkedHours = subTask.WorkedHours,
+                    WorkedTime = TaskMetricsHelper.GetWorkingHours(subTask),
+                    WorkingHours = TaskMetricsHelper.GetWorkingHours(subTask)
                 });
             }
 

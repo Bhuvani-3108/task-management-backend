@@ -30,6 +30,11 @@ namespace DigiTask.Application.Common.Validation
         {
             ValidateCommon(request.FirstName);
 
+            if (!string.IsNullOrWhiteSpace(request.Email))
+            {
+                ValidateEmail(request.Email);
+            }
+
             ValidatePhone(request.PhoneNumber);
 
             ValidateEnums(request.Designation, request.Department, request.Gender);

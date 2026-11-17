@@ -1,4 +1,5 @@
-﻿using DigiTask.Application.Common.Models;
+using DigiTask.Application.Common.Helpers;
+using DigiTask.Application.Common.Models;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
 using DigiTask.Core.Enum;
@@ -10,6 +11,12 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasksWithSubTasks
     {
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
+        public string? Search { get; set; }
+        public TaskStatusType? Status { get; set; }
+        public PriorityType? Priority { get; set; }
+        public DepartmentType? Department { get; set; }
+        public DateTime? FromDate { get; set; }
+        public DateTime? ToDate { get; set; }
     }
 
     public class GetTasksWithSubTasksQueryHandler
@@ -30,13 +37,15 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasksWithSubTasks
             var (items, totalCount) = await _taskRepository.GetAllAsync(
                 request.Page,
                 request.PageSize,
-                null,
-                null,
-                null,
-                null,
+                request.Search,
+                request.Status,
+                request.Priority,
+                request.Department,
                 false,
                 null,
-                null);
+                null,
+                request.FromDate,
+                request.ToDate);
 
             var result = items.Select(task => new TaskWithSubTasksDto
             {
@@ -59,12 +68,8 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasksWithSubTasks
                     StartedAt = st.StartedAt,
                     CompletedAt = st.CompletedAt,
 
-                    WorkedTime =
-                        st.StartedAt.HasValue &&
-                        st.CompletedAt.HasValue
-                        ? (st.CompletedAt.Value - st.StartedAt.Value)
-                            .ToString(@"hh\\:mm\\:ss")
-                        : null
+                    WorkedTime = TaskMetricsHelper.GetWorkingHours(st),
+                    WorkingHours = TaskMetricsHelper.GetWorkingHours(st)
                 }).ToList()
             }).ToList();
 

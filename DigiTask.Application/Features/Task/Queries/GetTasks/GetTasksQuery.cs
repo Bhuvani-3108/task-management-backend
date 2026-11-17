@@ -1,4 +1,5 @@
-﻿
+
+using DigiTask.Application.Common.Helpers;
 using DigiTask.Application.Common.Models;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
@@ -19,6 +20,8 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasks
         public List<int>? AssignedToIds { get; set; }
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
+        public DateTime? FromDate { get; set; }
+        public DateTime? ToDate { get; set; }
     }
 
     public class GetTasksQueryHandler
@@ -59,7 +62,9 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasks
                 request.Department,
                 request.AssignedToMe,
                 userId,
-                request.AssignedToIds);
+                request.AssignedToIds,
+                request.FromDate,
+                request.ToDate);
 
             var result = new List<TaskDto>();
 
@@ -91,12 +96,8 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasks
                     CreatedAt = task.CreatedAt,
                     StartedAt = task.StartedAt,
                     CompletedAt = task.CompletedAt,
-                    WorkedTime =
-                        task.StartedAt.HasValue &&
-                        task.CompletedAt.HasValue
-                            ? (task.CompletedAt.Value - task.StartedAt.Value)
-                                .ToString(@"hh\:mm\:ss")
-                            : null,
+                    WorkedTime = TaskMetricsHelper.GetWorkingHours(task),
+                    WorkingHours = TaskMetricsHelper.GetWorkingHours(task),
 
                     SubTasks = task.SubTasks.Select(st => new SubTaskDto
                     {
@@ -114,9 +115,8 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasks
                         CreatedAt = st.CreatedAt,
                         StartedAt = st.StartedAt,
                         CompletedAt = st.CompletedAt,
-                        WorkedTime = st.StartedAt.HasValue && st.CompletedAt.HasValue
-                            ? (st.CompletedAt.Value - st.StartedAt.Value).ToString(@"hh\:mm\:ss")
-                            : null
+                        WorkedTime = TaskMetricsHelper.GetWorkingHours(st),
+                        WorkingHours = TaskMetricsHelper.GetWorkingHours(st)
                     }).ToList()
                 });
             }

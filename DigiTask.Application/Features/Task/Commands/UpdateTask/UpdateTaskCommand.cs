@@ -1,4 +1,4 @@
-﻿
+
 using DigiTask.Application.Common.Helpers;
 using DigiTask.Application.Common.Validation;
 using DigiTask.Application.DTOs;
@@ -340,25 +340,6 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                     }
                 }
 
-                if (request.Status == TaskStatusType.InProgress &&
-                    task.StartedAt == null)
-                {
-                    task.StartedAt = _dateTimeProvider.Now;
-                }
-
-                if (request.Status == TaskStatusType.Done &&
-                    task.WorkedHours == null &&
-                    task.StartedAt.HasValue)
-                {
-                    task.WorkedHours =
-                        (_dateTimeProvider.Now - task.StartedAt.Value).TotalHours;
-                }
-
-                if (request.Status == TaskStatusType.Completed &&
-                    task.CompletedAt == null)
-                {
-                    task.CompletedAt = _dateTimeProvider.Now;
-                }
             }
 
             if (request.Images != null &&
@@ -414,6 +395,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                 StartedAt = task.StartedAt,
                 CompletedAt = task.CompletedAt,
                 WorkedHours = task.WorkedHours,
+                WorkedTime = TaskMetricsHelper.GetWorkingHours(task, _dateTimeProvider.Now),
+                WorkingHours = TaskMetricsHelper.GetWorkingHours(task, _dateTimeProvider.Now),
 
                 Attachments = task.Attachments
                     .Select(x => new TaskAttachmentDto

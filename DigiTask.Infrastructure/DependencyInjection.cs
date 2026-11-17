@@ -5,9 +5,7 @@ using DigiTask.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using DigiTask.Application.Interfaces;
 using DigiTask.Infrastructure.Repositories;
-using DigiTask.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using DigiTask.Infrastructure.Authorization;
 using DigiTask.Infrastructure.Settings;
@@ -26,6 +24,12 @@ namespace DigiTask.Infrastructure
                 .Get<ConnectionStringOptions>()!
                 .DefaultConnection;
 
+            if (!connectionString.Contains("AllowPublicKeyRetrieval", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!connectionString.TrimEnd().EndsWith(";"))
+                    connectionString += ";";
+                connectionString += "AllowPublicKeyRetrieval=True;";
+            }
 
             services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseMySql(
