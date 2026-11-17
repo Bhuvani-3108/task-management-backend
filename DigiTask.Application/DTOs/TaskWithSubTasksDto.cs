@@ -1,9 +1,16 @@
 ﻿using DigiTask.Application.DTOs;
-public class TaskWithSubTasksDto
+
+namespace DigiTask.Application.DTOs
 {
-    public int Id { get; set; }
+    public class TaskWithSubTasksDto
+    {
+        public int Id { get; set; }
 
-    public string TaskName { get; set; } = string.Empty;
+        public string TaskName { get; set; } = string.Empty;
 
-    public List<SubTaskDto> SubTasks { get; set; } = new();
+        public string? WorkedTime { get; set; }
+        public string? WorkingHours { get; set; }
+
+        public List<SubTaskDto> SubTasks { get; set; } = new();
+    }
 }

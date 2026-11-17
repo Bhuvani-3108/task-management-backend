@@ -51,6 +51,8 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasksWithSubTasks
             {
                 Id = task.Id,
                 TaskName = task.TaskName,
+                WorkedTime = TaskMetricsHelper.GetWorkingHours(task),
+                WorkingHours = TaskMetricsHelper.GetWorkingHours(task),
 
                 SubTasks = task.SubTasks.Select(st => new SubTaskDto
                 {
@@ -59,6 +61,9 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasksWithSubTasks
                     SubTaskName = st.SubTaskName,
 
                     AssignedToId = st.AssignedToId,
+                    AssignedToName = st.AssignedTo != null
+                        ? $"{st.AssignedTo.FirstName} {st.AssignedTo.LastName}"
+                        : string.Empty,
                     Deadline = st.Deadline,
                     Priority = st.Priority,
                     Description = st.Description,

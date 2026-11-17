@@ -181,6 +181,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
                 CreatedAt = createdSubTask.CreatedAt,
                 StartedAt = createdSubTask.StartedAt,
                 CompletedAt = createdSubTask.CompletedAt,
+                WorkedTime = "0 mins",
+                WorkingHours = "0 mins"
             };
         }
     }
