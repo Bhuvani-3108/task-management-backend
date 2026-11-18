@@ -24,22 +24,47 @@ namespace DigiTask.Api.Controllers
             _pdfService = pdfService;
         }
 
-        private (int currentUserId, RoleType role) GetUserContext()
+        private (int currentUserId, string currentUserEmail, RoleType role) GetUserContext()
         {
-            var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value;
-            var role = !string.IsNullOrEmpty(roleClaim) ? Enum.Parse<RoleType>(roleClaim) : RoleType.Employee;
+            var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value
+                ?? User.FindFirst("role")?.Value
+                ?? User.FindFirst("http://schemas.microsoft.com/ws/2008/06/identity/claims/role")?.Value;
+
+            RoleType role = RoleType.Employee;
+            if (!string.IsNullOrEmpty(roleClaim))
+            {
+                if (int.TryParse(roleClaim, out int roleNum) && Enum.IsDefined(typeof(RoleType), roleNum))
+                {
+                    role = (RoleType)roleNum;
+                }
+                else if (Enum.TryParse<RoleType>(roleClaim, true, out var parsedRole))
+                {
+                    role = parsedRole;
+                }
+            }
 
             int currentUserId = 0;
             if (role != RoleType.SuperAdmin)
             {
-                var empIdClaim = User.FindFirst("EmployeeId")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                var empIdClaim = User.FindFirst("EmployeeId")?.Value
+                    ?? User.FindFirst("employeeId")?.Value
+                    ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                    ?? User.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier")?.Value
+                    ?? User.FindFirst("sub")?.Value
+                    ?? User.FindFirst("id")?.Value
+                    ?? User.FindFirst("Id")?.Value;
+
                 if (!string.IsNullOrEmpty(empIdClaim) && int.TryParse(empIdClaim, out int parsedId))
                 {
                     currentUserId = parsedId;
                 }
             }
 
-            return (currentUserId, role);
+            var emailClaim = User.FindFirst(ClaimTypes.Email)?.Value
+                ?? User.FindFirst("email")?.Value
+                ?? User.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress")?.Value;
+
+            return (currentUserId, emailClaim ?? string.Empty, role);
         }
 
         [HttpGet("tasks")]
@@ -52,7 +77,7 @@ namespace DigiTask.Api.Controllers
             [FromQuery] DateTime? startDate = null,
             [FromQuery] DateTime? endDate = null)
         {
-            var (currentUserId, role) = GetUserContext();
+            var (currentUserId, currentUserEmail, role) = GetUserContext();
 
             var query = new GetTaskReportQuery
             {
@@ -64,6 +89,7 @@ namespace DigiTask.Api.Controllers
                 StartDate = startDate,
                 EndDate = endDate,
                 CurrentUserId = currentUserId,
+                CurrentUserEmail = currentUserEmail,
                 CurrentUserRole = role
             };
 
@@ -83,7 +109,7 @@ namespace DigiTask.Api.Controllers
             [FromQuery] DateTime? endDate = null,
             [FromQuery] bool download = false)
         {
-            var (currentUserId, role) = GetUserContext();
+            var (currentUserId, currentUserEmail, role) = GetUserContext();
 
             var query = new GetTaskReportQuery
             {
@@ -95,6 +121,7 @@ namespace DigiTask.Api.Controllers
                 StartDate = startDate,
                 EndDate = endDate,
                 CurrentUserId = currentUserId,
+                CurrentUserEmail = currentUserEmail,
                 CurrentUserRole = role
             };
 
@@ -136,7 +163,7 @@ namespace DigiTask.Api.Controllers
             [FromQuery] DateTime? startDate = null,
             [FromQuery] DateTime? endDate = null)
         {
-            var (currentUserId, role) = GetUserContext();
+            var (currentUserId, currentUserEmail, role) = GetUserContext();
 
             var query = new GetTaskReportQuery
             {
@@ -148,6 +175,7 @@ namespace DigiTask.Api.Controllers
                 StartDate = startDate,
                 EndDate = endDate,
                 CurrentUserId = currentUserId,
+                CurrentUserEmail = currentUserEmail,
                 CurrentUserRole = role
             };
 

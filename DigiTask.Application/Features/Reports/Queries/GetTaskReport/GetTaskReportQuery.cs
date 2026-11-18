@@ -1,5 +1,6 @@
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
+using DigiTask.Core.Entities;
 using DigiTask.Core.Enum;
 using MediatR;
 
@@ -15,6 +16,7 @@ namespace DigiTask.Application.Features.Reports.Queries.GetTaskReport
         public DateTime? StartDate { get; set; }
         public DateTime? EndDate { get; set; }
         public int CurrentUserId { get; set; }
+        public string? CurrentUserEmail { get; set; }
         public RoleType CurrentUserRole { get; set; }
     }
 
@@ -42,26 +44,46 @@ namespace DigiTask.Application.Features.Reports.Queries.GetTaskReport
             // Restrict scope based on role if not SuperAdmin
             if (request.CurrentUserRole != RoleType.SuperAdmin)
             {
-                var currentEmployee = await _employeeRepository.GetByIdAsync(request.CurrentUserId);
-                if (currentEmployee == null)
-                    throw new KeyNotFoundException("Current user not found.");
-
-                if (request.CurrentUserRole == RoleType.TeamLead)
+                EmployeeEntity? currentEmployee = null;
+                if (request.CurrentUserId > 0)
                 {
-                    department = currentEmployee.Department;
-                    if (employeeId.HasValue)
+                    currentEmployee = await _employeeRepository.GetByIdAsync(request.CurrentUserId);
+                }
+                if (currentEmployee == null && !string.IsNullOrEmpty(request.CurrentUserEmail))
+                {
+                    currentEmployee = await _employeeRepository.GetByEmailAsync(request.CurrentUserEmail);
+                }
+
+                if (currentEmployee != null)
+                {
+                    if (request.CurrentUserRole == RoleType.TeamLead)
                     {
-                        var targetEmp = await _employeeRepository.GetByIdAsync(employeeId.Value);
-                        if (targetEmp == null || targetEmp.Department != currentEmployee.Department)
+                        // TeamLead sees only their department's employees
+                        department = currentEmployee.Department;
+                        if (employeeId.HasValue && employeeId.Value > 0)
                         {
-                            employeeId = null;
+                            var targetEmp = await _employeeRepository.GetByIdAsync(employeeId.Value);
+                            // If selected employee belongs to TeamLead's department, keep employeeId; otherwise restrict to entire department
+                            if (targetEmp == null || targetEmp.Department != currentEmployee.Department)
+                            {
+                                employeeId = null;
+                            }
                         }
                     }
+                    else if (request.CurrentUserRole == RoleType.Employee)
+                    {
+                        // Regular Employee can ONLY see and download their own performance report
+                        department = currentEmployee.Department;
+                        employeeId = currentEmployee.Id;
+                    }
                 }
-                else if (request.CurrentUserRole == RoleType.Employee)
+                else
                 {
-                    department = currentEmployee.Department;
-                    employeeId = currentEmployee.Id;
+                    // Fallback if employee record wasn't found in DB
+                    if (request.CurrentUserRole == RoleType.Employee && request.CurrentUserId > 0)
+                    {
+                        employeeId = request.CurrentUserId;
+                    }
                 }
             }
 

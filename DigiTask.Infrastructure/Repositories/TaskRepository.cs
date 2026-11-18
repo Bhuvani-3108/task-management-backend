@@ -610,10 +610,25 @@ namespace DigiTask.Infrastructure.Repositories
                         break;
 
                     case "weekly":
+                    case "this-week":
                     case "last-7-days":
                         fromDate = today.AddDays(-7);
                         toDate = today.AddDays(1);
                         filterLabel = "Last 7 Days";
+                        break;
+
+                    case "this-month":
+                        fromDate = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                        toDate = fromDate.AddMonths(1);
+                        filterLabel = $"{fromDate:MMMM yyyy}";
+                        break;
+
+                    case "prev-month":
+                    case "previous-month":
+                        var prevMonthDate = today.AddMonths(-1);
+                        fromDate = new DateTime(prevMonthDate.Year, prevMonthDate.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                        toDate = fromDate.AddMonths(1);
+                        filterLabel = $"{fromDate:MMMM yyyy}";
                         break;
 
                     case "last-30-days":
