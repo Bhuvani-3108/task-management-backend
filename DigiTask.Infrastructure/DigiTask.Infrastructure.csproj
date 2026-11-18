@@ -20,6 +20,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="Assets\**">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <EmbeddedResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\DigiTask.Application\DigiTask.Application.csproj" />
     <ProjectReference Include="..\DigiTask.Core\DigiTask.Core.csproj" />
   </ItemGroup>

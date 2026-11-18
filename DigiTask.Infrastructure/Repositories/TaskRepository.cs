@@ -368,8 +368,9 @@ namespace DigiTask.Infrastructure.Repositories
             // 5. Presets
             else if (normalizedPeriod == "this_week" || filterType == PerformanceFilterType.Weekly)
             {
-                fromDate = today.AddDays(-7).Date;
-                toDate = today.Date.AddDays(1);
+                int diff = (7 + ((int)today.DayOfWeek - (int)DayOfWeek.Monday)) % 7;
+                fromDate = DateTime.SpecifyKind(today.Date.AddDays(-diff), DateTimeKind.Utc);
+                toDate = DateTime.SpecifyKind(fromDate.AddDays(7), DateTimeKind.Utc);
             }
             else if (normalizedPeriod == "today" || filterType == PerformanceFilterType.Today)
             {
@@ -424,6 +425,22 @@ namespace DigiTask.Infrastructure.Repositories
 
             var result = new List<EmployeePerformanceDto>();
 
+            double totalRangeDays = Math.Max(1.0, (toDate.Date - fromDate.Date).TotalDays);
+            string timelineGranularity;
+
+            if (normalizedPeriod == "this_week" || normalizedPeriod == "today" || filterType == PerformanceFilterType.Weekly || filterType == PerformanceFilterType.Today || (startDate.HasValue && endDate.HasValue && totalRangeDays <= 8))
+            {
+                timelineGranularity = "day";
+            }
+            else if ((startDate.HasValue && endDate.HasValue && totalRangeDays <= 35) || normalizedPeriod == "this_month" || normalizedPeriod == "prev_month" || (month.HasValue && !year.HasValue))
+            {
+                timelineGranularity = "week";
+            }
+            else
+            {
+                timelineGranularity = "month";
+            }
+
             // Determine timeline anchor month
             DateTime timelineAnchor;
             if (month.HasValue && month.Value >= 1 && month.Value <= 12)
@@ -469,58 +486,185 @@ namespace DigiTask.Infrastructure.Repositories
                 bool isAvailable = activeTasksCount == 0;
                 int unassignedTasks = isAvailable ? 1 : 0;
 
-                // Rates & points calculation matching frontend
+                // Rates & points calculation matching frontend (0 score when assigned == 0)
                 double compRate = assignedCount > 0 ? ((double)completedCount / assignedCount) * 100.0 : 0.0;
-                double onTimeRate = completedCount > 0 ? ((double)doneOnTimeCount / completedCount) * 100.0 : (assignedCount == 0 ? 100.0 : 0.0);
+                double onTimeRate = completedCount > 0 ? ((double)doneOnTimeCount / completedCount) * 100.0 : 0.0;
                 double overdueRatio = assignedCount > 0 ? ((double)overdueCount / assignedCount) * 100.0 : 0.0;
-                double lowOverdueRate = Math.Max(0.0, 100.0 - overdueRatio);
+                double lowOverdueRate = assignedCount > 0 ? Math.Max(0.0, 100.0 - overdueRatio) : 0.0;
 
-                int calculatedScore = Math.Min(100, Math.Max(0, (int)Math.Round(compRate * 0.5 + onTimeRate * 0.3 + lowOverdueRate * 0.2)));
+                int calculatedScore = assignedCount > 0
+                    ? Math.Min(100, Math.Max(0, (int)Math.Round(compRate * 0.5 + onTimeRate * 0.3 + lowOverdueRate * 0.2)))
+                    : 0;
                 int completionRate = (int)Math.Round(compRate);
 
-                // 6-Month Timeline
+                // Dynamic Timeline: Day-wise, Week-wise, or Month-wise
                 var timeline = new List<MonthlyTimelineItemDto>();
-                for (int i = 5; i >= 0; i--)
+
+                if (timelineGranularity == "day")
                 {
-                    var mDate = timelineAnchor.AddMonths(-i);
-                    var mKey = mDate.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-                    var mLabel = mDate.ToString("MMM", CultureInfo.InvariantCulture);
-
-                    var mTasks = empAllTasks
-                        .Where(t => t.CreatedAt.Year == mDate.Year && t.CreatedAt.Month == mDate.Month)
-                        .ToList();
-
-                    int mAssigned = mTasks.Count;
-                    int mCompleted = mTasks.Count(t =>
-                        t.Status == TaskStatusType.Completed || t.Status == TaskStatusType.Done);
-
-                    int mOverdue = mTasks.Count(t =>
-                        t.Deadline != default &&
-                        t.Deadline < today &&
-                        t.Status != TaskStatusType.Completed &&
-                        t.Status != TaskStatusType.Done);
-
-                    double mCompRate = mAssigned > 0 ? ((double)mCompleted / mAssigned) * 100.0 : 0.0;
-                    double mOverdueRatio = mAssigned > 0 ? ((double)mOverdue / mAssigned) * 100.0 : 0.0;
-                    int mScore = mAssigned > 0
-                        ? Math.Min(100, Math.Max(0, (int)Math.Round(mCompRate * 0.7 + Math.Max(0.0, 100.0 - mOverdueRatio) * 0.3)))
-                        : 0;
-
-                    timeline.Add(new MonthlyTimelineItemDto
+                    int dayCount = Math.Clamp((int)Math.Ceiling(totalRangeDays), 1, 14);
+                    for (int d = 0; d < dayCount; d++)
                     {
-                        Month = mLabel,
-                        Key = mKey,
-                        Assigned = mAssigned,
-                        Completed = mCompleted,
-                        Overdue = mOverdue,
-                        Score = mScore
-                    });
+                        var dStart = fromDate.AddDays(d);
+                        var dEnd = dStart.AddDays(1);
+
+                        var dTasks = empAllTasks.Where(t => t.CreatedAt >= dStart && t.CreatedAt < dEnd).ToList();
+                        int dAssigned = dTasks.Count;
+                        int dCompleted = dTasks.Count(t => t.Status == TaskStatusType.Completed || t.Status == TaskStatusType.Done);
+                        int dOverdue = dTasks.Count(t => t.Deadline != default && t.Deadline < today && t.Status != TaskStatusType.Completed && t.Status != TaskStatusType.Done);
+
+                        double dCompRate = dAssigned > 0 ? ((double)dCompleted / dAssigned) * 100.0 : 0.0;
+                        double dOverdueRatio = dAssigned > 0 ? ((double)dOverdue / dAssigned) * 100.0 : 0.0;
+                        int dScore = dAssigned > 0
+                            ? Math.Min(100, Math.Max(0, (int)Math.Round(dCompRate * 0.7 + Math.Max(0.0, 100.0 - dOverdueRatio) * 0.3)))
+                            : 0;
+
+                        timeline.Add(new MonthlyTimelineItemDto
+                        {
+                            Month = dStart.ToString("ddd dd", CultureInfo.InvariantCulture),
+                            Key = dStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                            Assigned = dAssigned,
+                            Completed = dCompleted,
+                            Overdue = dOverdue,
+                            Score = dScore
+                        });
+                    }
+                }
+                else if (timelineGranularity == "week")
+                {
+                    int weekCount = 4;
+                    double sliceDays = totalRangeDays / 4.0;
+                    for (int w = 1; w <= weekCount; w++)
+                    {
+                        var wStart = fromDate.AddDays((w - 1) * sliceDays);
+                        var wEnd = (w == weekCount) ? toDate : fromDate.AddDays(w * sliceDays);
+
+                        var wTasks = empAllTasks.Where(t => t.CreatedAt >= wStart && t.CreatedAt < wEnd).ToList();
+                        int wAssigned = wTasks.Count;
+                        int wCompleted = wTasks.Count(t => t.Status == TaskStatusType.Completed || t.Status == TaskStatusType.Done);
+                        int wOverdue = wTasks.Count(t => t.Deadline != default && t.Deadline < today && t.Status != TaskStatusType.Completed && t.Status != TaskStatusType.Done);
+
+                        double wCompRate = wAssigned > 0 ? ((double)wCompleted / wAssigned) * 100.0 : 0.0;
+                        double wOverdueRatio = wAssigned > 0 ? ((double)wOverdue / wAssigned) * 100.0 : 0.0;
+                        int wScore = wAssigned > 0
+                            ? Math.Min(100, Math.Max(0, (int)Math.Round(wCompRate * 0.7 + Math.Max(0.0, 100.0 - wOverdueRatio) * 0.3)))
+                            : 0;
+
+                        timeline.Add(new MonthlyTimelineItemDto
+                        {
+                            Month = $"Week {w}",
+                            Key = $"week-{w}",
+                            Assigned = wAssigned,
+                            Completed = wCompleted,
+                            Overdue = wOverdue,
+                            Score = wScore
+                        });
+                    }
+                }
+                else // month
+                {
+                    if (normalizedPeriod == "year_wise" || normalizedPeriod == "yearly" || normalizedPeriod == "this_year" || (year.HasValue && !month.HasValue))
+                    {
+                        var yStart = new DateTime(targetYear, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                        for (int m = 0; m < 12; m++)
+                        {
+                            var mDate = yStart.AddMonths(m);
+                            var mStart = mDate;
+                            var mEnd = mStart.AddMonths(1);
+
+                            var mTasks = empAllTasks.Where(t => t.CreatedAt >= mStart && t.CreatedAt < mEnd).ToList();
+                            int mAssigned = mTasks.Count;
+                            int mCompleted = mTasks.Count(t => t.Status == TaskStatusType.Completed || t.Status == TaskStatusType.Done);
+                            int mOverdue = mTasks.Count(t => t.Deadline != default && t.Deadline < today && t.Status != TaskStatusType.Completed && t.Status != TaskStatusType.Done);
+
+                            double mCompRate = mAssigned > 0 ? ((double)mCompleted / mAssigned) * 100.0 : 0.0;
+                            double mOverdueRatio = mAssigned > 0 ? ((double)mOverdue / mAssigned) * 100.0 : 0.0;
+                            int mScore = mAssigned > 0
+                                ? Math.Min(100, Math.Max(0, (int)Math.Round(mCompRate * 0.7 + Math.Max(0.0, 100.0 - mOverdueRatio) * 0.3)))
+                                : 0;
+
+                            timeline.Add(new MonthlyTimelineItemDto
+                            {
+                                Month = mDate.ToString("MMM", CultureInfo.InvariantCulture),
+                                Key = mDate.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                                Assigned = mAssigned,
+                                Completed = mCompleted,
+                                Overdue = mOverdue,
+                                Score = mScore
+                            });
+                        }
+                    }
+                    else if (startDate.HasValue && endDate.HasValue)
+                    {
+                        var mStartAnchor = new DateTime(fromDate.Year, fromDate.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                        var mEndAnchor = new DateTime(toDate.AddDays(-1).Year, toDate.AddDays(-1).Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                        int monthsCount = ((mEndAnchor.Year - mStartAnchor.Year) * 12) + mEndAnchor.Month - mStartAnchor.Month + 1;
+                        monthsCount = Math.Clamp(monthsCount, 1, 12);
+
+                        for (int m = 0; m < monthsCount; m++)
+                        {
+                            var mDate = mStartAnchor.AddMonths(m);
+                            var mStart = mDate;
+                            var mEnd = mStart.AddMonths(1);
+
+                            var mTasks = empAllTasks.Where(t => t.CreatedAt >= mStart && t.CreatedAt < mEnd).ToList();
+                            int mAssigned = mTasks.Count;
+                            int mCompleted = mTasks.Count(t => t.Status == TaskStatusType.Completed || t.Status == TaskStatusType.Done);
+                            int mOverdue = mTasks.Count(t => t.Deadline != default && t.Deadline < today && t.Status != TaskStatusType.Completed && t.Status != TaskStatusType.Done);
+
+                            double mCompRate = mAssigned > 0 ? ((double)mCompleted / mAssigned) * 100.0 : 0.0;
+                            double mOverdueRatio = mAssigned > 0 ? ((double)mOverdue / mAssigned) * 100.0 : 0.0;
+                            int mScore = mAssigned > 0
+                                ? Math.Min(100, Math.Max(0, (int)Math.Round(mCompRate * 0.7 + Math.Max(0.0, 100.0 - mOverdueRatio) * 0.3)))
+                                : 0;
+
+                            timeline.Add(new MonthlyTimelineItemDto
+                            {
+                                Month = mDate.ToString("MMM", CultureInfo.InvariantCulture),
+                                Key = mDate.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                                Assigned = mAssigned,
+                                Completed = mCompleted,
+                                Overdue = mOverdue,
+                                Score = mScore
+                            });
+                        }
+                    }
+                    else
+                    {
+                        for (int m = 5; m >= 0; m--)
+                        {
+                            var mDate = timelineAnchor.AddMonths(-m);
+                            var mStart = new DateTime(mDate.Year, mDate.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                            var mEnd = mStart.AddMonths(1);
+
+                            var mTasks = empAllTasks.Where(t => t.CreatedAt >= mStart && t.CreatedAt < mEnd).ToList();
+                            int mAssigned = mTasks.Count;
+                            int mCompleted = mTasks.Count(t => t.Status == TaskStatusType.Completed || t.Status == TaskStatusType.Done);
+                            int mOverdue = mTasks.Count(t => t.Deadline != default && t.Deadline < today && t.Status != TaskStatusType.Completed && t.Status != TaskStatusType.Done);
+
+                            double mCompRate = mAssigned > 0 ? ((double)mCompleted / mAssigned) * 100.0 : 0.0;
+                            double mOverdueRatio = mAssigned > 0 ? ((double)mOverdue / mAssigned) * 100.0 : 0.0;
+                            int mScore = mAssigned > 0
+                                ? Math.Min(100, Math.Max(0, (int)Math.Round(mCompRate * 0.7 + Math.Max(0.0, 100.0 - mOverdueRatio) * 0.3)))
+                                : 0;
+
+                            timeline.Add(new MonthlyTimelineItemDto
+                            {
+                                Month = mDate.ToString("MMM", CultureInfo.InvariantCulture),
+                                Key = mDate.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                                Assigned = mAssigned,
+                                Completed = mCompleted,
+                                Overdue = mOverdue,
+                                Score = mScore
+                            });
+                        }
+                    }
                 }
 
                 // Delta comparison
-                int currentScore = timeline.Count > 0 ? timeline[^1].Score : calculatedScore;
-                int prevScore = timeline.Count > 1 ? timeline[^2].Score : currentScore;
-                int delta = currentScore - prevScore;
+                int currentScore = calculatedScore;
+                int prevScore = (timeline.Count > 1 && assignedCount > 0) ? timeline[^2].Score : currentScore;
+                int delta = assignedCount > 0 ? (currentScore - prevScore) : 0;
                 string scoreDelta = delta >= 0 ? $"+{delta}.0 vs previous" : $"{delta}.0 vs previous";
                 string deltaType = delta >= 0 ? "up" : "down";
 
@@ -609,8 +753,14 @@ namespace DigiTask.Infrastructure.Repositories
                         filterLabel = "Today";
                         break;
 
-                    case "weekly":
                     case "this-week":
+                        int diffTw = (7 + ((int)today.DayOfWeek - (int)DayOfWeek.Monday)) % 7;
+                        fromDate = today.AddDays(-diffTw);
+                        toDate = fromDate.AddDays(7);
+                        filterLabel = $"{fromDate:dd MMM} - {toDate.AddDays(-1):dd MMM yyyy} (This Week)";
+                        break;
+
+                    case "weekly":
                     case "last-7-days":
                         fromDate = today.AddDays(-7);
                         toDate = today.AddDays(1);
@@ -716,27 +866,26 @@ namespace DigiTask.Infrastructure.Repositories
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
 
-            // Determine whether this is single-month (4 weekly slices) or multi-month (monthly slices, e.g. 6 months)
-            bool isSingleMonth = false;
-            if (month.HasValue && month.Value >= 1 && month.Value <= 12)
+            // Determine whether this is daily, weekly, or monthly
+            double totalReportDays = Math.Max(1.0, (toDate - fromDate).TotalDays);
+            string granularity;
+            if (normalizedFilter == "today" || normalizedFilter == "this-week" || normalizedFilter == "weekly" || normalizedFilter == "last-7-days" || (startDate.HasValue && endDate.HasValue && totalReportDays <= 8))
             {
-                isSingleMonth = true;
+                granularity = "day";
             }
-            else if (normalizedFilter == "today" || normalizedFilter == "weekly" || normalizedFilter == "last-7-days" ||
-                     normalizedFilter == "monthly" || normalizedFilter == "1-month" || normalizedFilter == "this-month" ||
-                     normalizedFilter == "prev-month" || normalizedFilter == "previous-month" || normalizedFilter == "last-30-days")
+            else if (month.HasValue || normalizedFilter == "this-month" || normalizedFilter == "prev-month" || normalizedFilter == "monthly" || normalizedFilter == "1-month" || normalizedFilter == "last-30-days" || (startDate.HasValue && endDate.HasValue && totalReportDays <= 35))
             {
-                isSingleMonth = true;
+                granularity = "week";
             }
-            else if (startDate.HasValue && endDate.HasValue && (endDate.Value - startDate.Value).TotalDays <= 35)
+            else
             {
-                isSingleMonth = true;
+                granularity = "month";
             }
 
-            string periodAtAGlanceTitle = isSingleMonth ? "THE MONTH AT A GLANCE" : "THE PERIOD AT A GLANCE";
-            string trendSectionTitle = isSingleMonth ? "WEEKLY DELIVERY TREND" : "MONTHLY DELIVERY TREND";
-            string trendSectionSubtitle = isSingleMonth ? "Tasks completed each week" : "Tasks completed each month";
-            string trendColumnHeader = isSingleMonth ? "WEEK" : "MONTH";
+            string periodAtAGlanceTitle = (granularity == "day") ? "THE WEEK AT A GLANCE" : (granularity == "week" ? "THE MONTH AT A GLANCE" : "THE PERIOD AT A GLANCE");
+            string trendSectionTitle = (granularity == "day") ? "DAILY DELIVERY TREND" : (granularity == "week" ? "WEEKLY DELIVERY TREND" : "MONTHLY DELIVERY TREND");
+            string trendSectionSubtitle = (granularity == "day") ? "Tasks completed each day" : (granularity == "week" ? "Tasks completed each week" : "Tasks completed each month");
+            string trendColumnHeader = (granularity == "day") ? "DAY" : (granularity == "week" ? "WEEK" : "MONTH");
 
             var employeeReports = new List<EmployeeReportItemDto>();
 
@@ -795,21 +944,23 @@ namespace DigiTask.Infrastructure.Repositories
                 int doneOnTime = completedOnTimeCount;
                 int overdueTotal = completedOverdueCount + pendingOverdueCount;
 
-                // Rates & Points matching Frontend EmployeeDetailPanel.jsx
+                // Rates & Points matching Frontend EmployeeDetailPanel.jsx (0 score when assigned == 0)
                 double compRateNum = empTasks.Count > 0 ? ((double)completedTotal / empTasks.Count) * 100.0 : 0.0;
                 double compRate = Math.Round(compRateNum, 1);
                 double compPts = Math.Round(compRateNum * 0.5, 1);
 
-                double onTimeRateNum = completedTotal > 0 ? ((double)doneOnTime / completedTotal) * 100.0 : (empTasks.Count == 0 ? 100.0 : 0.0);
+                double onTimeRateNum = completedTotal > 0 ? ((double)doneOnTime / completedTotal) * 100.0 : 0.0;
                 double onTimeRate = Math.Round(onTimeRateNum, 1);
                 double onTimePts = Math.Round(onTimeRateNum * 0.3, 1);
 
                 double overdueRatio = empTasks.Count > 0 ? ((double)overdueTotal / empTasks.Count) * 100.0 : 0.0;
-                double lowOverdueRateNum = Math.Max(0.0, 100.0 - overdueRatio);
+                double lowOverdueRateNum = empTasks.Count > 0 ? Math.Max(0.0, 100.0 - overdueRatio) : 0.0;
                 double lowOverdueRate = Math.Round(lowOverdueRateNum, 1);
                 double lowOverduePts = Math.Round(lowOverdueRateNum * 0.2, 1);
 
-                int calcScore = Math.Clamp((int)Math.Round(compPts + onTimePts + lowOverduePts), 0, 100);
+                int calcScore = empTasks.Count > 0
+                    ? Math.Clamp((int)Math.Round(compPts + onTimePts + lowOverduePts), 0, 100)
+                    : 0;
 
                 string rating = calcScore >= 85 ? "Excellent"
                     : calcScore >= 70 ? "Good"
@@ -833,10 +984,47 @@ namespace DigiTask.Infrastructure.Repositories
                 double estimatedHours = Math.Round(Math.Max(totalEmpHours > 0 ? totalEmpHours * 1.12 : 160, empTasks.Count * 3.33), 1);
                 double timeUsedVsEstimate = estimatedHours > 0 ? Math.Round((totalEmpHours / estimatedHours) * 100.0, 1) : 0;
 
-                // Build trends: 4 weeks for single month, or trailing months for multi-month / last 6 months
+                // Build trends: days for day granularity, 4 weeks for week granularity, or months for month granularity
                 var weeklyTrends = new List<WeeklyDeliveryTrendDto>();
 
-                if (isSingleMonth)
+                if (granularity == "day")
+                {
+                    int dayCount = Math.Max(1, (int)Math.Ceiling((toDate - fromDate).TotalDays));
+                    if (dayCount > 14) dayCount = 7;
+
+                    for (int d = 0; d < dayCount; d++)
+                    {
+                        var dStart = fromDate.Date.AddDays(d);
+                        var dEnd = dStart.AddDays(1);
+
+                        var dAssigned = empTasks.Count(t => t.CreatedAt >= dStart && t.CreatedAt < dEnd);
+                        var dCompleted = empTasks.Count(t => t.CompletedAt.HasValue && t.CompletedAt.Value >= dStart && t.CompletedAt.Value < dEnd);
+                        var dOverdue = empTasks.Count(t => 
+                            (t.CompletedAt.HasValue && t.CompletedAt.Value >= dStart && t.CompletedAt.Value < dEnd && TaskMetricsHelper.IsTaskCompletedOverdue(t)) ||
+                            (!t.CompletedAt.HasValue && t.CreatedAt >= dStart && t.CreatedAt < dEnd && TaskMetricsHelper.IsTaskPendingOverdue(t, now)));
+
+                        var dHours = empTasks
+                            .Where(t => (t.CompletedAt.HasValue && t.CompletedAt.Value >= dStart && t.CompletedAt.Value < dEnd) ||
+                                        (t.CreatedAt >= dStart && t.CreatedAt < dEnd))
+                            .Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now));
+
+                        int dScore = dAssigned > 0
+                            ? Math.Clamp((int)Math.Round(((double)dCompleted / dAssigned) * 70.0 + (100.0 - ((double)dOverdue / dAssigned) * 100.0) * 0.3), 0, 100)
+                            : 0;
+
+                        weeklyTrends.Add(new WeeklyDeliveryTrendDto
+                        {
+                            WeekLabel = dStart.ToString("ddd, dd MMM", CultureInfo.InvariantCulture),
+                            AssignedCount = dAssigned,
+                            CompletedCount = dCompleted,
+                            OverdueCount = dOverdue,
+                            Score = dScore,
+                            TrackedHours = Math.Round(dHours, 2),
+                            FormattedTrackedTime = TaskMetricsHelper.FormatWorkingTime(dHours)
+                        });
+                    }
+                }
+                else if (granularity == "week")
                 {
                     var totalPeriodDays = Math.Max(1, (toDate - fromDate).TotalDays);
                     var weekSliceDays = totalPeriodDays / 4.0;
@@ -878,6 +1066,13 @@ namespace DigiTask.Infrastructure.Repositories
                     int sliceCount = 6;
                     if (normalizedFilter == "last-3-months" || normalizedFilter == "3-months") sliceCount = 3;
                     else if (normalizedFilter == "last-4-months" || normalizedFilter == "4-months") sliceCount = 4;
+                    else if (normalizedFilter == "this-year" || normalizedFilter == "year-wise" || normalizedFilter == "last-year" || normalizedFilter == "yearly") sliceCount = 12;
+                    else if (startDate.HasValue && endDate.HasValue)
+                    {
+                        var mStartAnchor = new DateTime(fromDate.Year, fromDate.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                        var mEndAnchor = new DateTime(toDate.Year, toDate.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                        sliceCount = Math.Clamp(((mEndAnchor.Year - mStartAnchor.Year) * 12) + mEndAnchor.Month - mStartAnchor.Month + 1, 1, 12);
+                    }
                     else sliceCount = 6;
 
                     var endAnchor = toDate.AddDays(-1);
@@ -957,7 +1152,7 @@ namespace DigiTask.Infrastructure.Repositories
                     OnTimeRate = onTimeRate,
                     CompletionRate = compRate,
                     Rating = rating,
-                    IsMonthlyTrend = !isSingleMonth,
+                    IsMonthlyTrend = (granularity == "month"),
                     TrendSectionTitle = trendSectionTitle,
                     TrendSectionSubtitle = trendSectionSubtitle,
                     TrendColumnHeader = trendColumnHeader,
@@ -999,7 +1194,7 @@ namespace DigiTask.Infrastructure.Repositories
                 FromDate = fromDate,
                 ToDate = toDate,
                 FilterLabel = filterLabel,
-                IsMonthlyTrend = !isSingleMonth,
+                IsMonthlyTrend = (granularity == "month"),
                 TrendSectionTitle = trendSectionTitle,
                 TrendSectionSubtitle = trendSectionSubtitle,
                 TrendColumnHeader = trendColumnHeader,

@@ -28,16 +28,36 @@ namespace DigiTask.Infrastructure.Services
 
         private static byte[]? LoadLogoBytes()
         {
+            // 1. Try embedded resource first (guaranteed if compiled into assembly)
+            try
+            {
+                var asm = Assembly.GetExecutingAssembly();
+                var resourceName = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("logo.png", StringComparison.OrdinalIgnoreCase));
+                if (!string.IsNullOrEmpty(resourceName))
+                {
+                    using var stream = asm.GetManifestResourceStream(resourceName);
+                    if (stream != null)
+                    {
+                        using var ms = new MemoryStream();
+                        stream.CopyTo(ms);
+                        var bytes = ms.ToArray();
+                        if (bytes.Length > 0) return bytes;
+                    }
+                }
+            }
+            catch { }
+
+            // 2. Candidate disk paths
             string[] candidatePaths = new[]
             {
                 Path.Combine(AppContext.BaseDirectory, "Assets", "logo.png"),
                 Path.Combine(AppContext.BaseDirectory, "wwwroot", "assets", "logo.png"),
                 Path.Combine(Directory.GetCurrentDirectory(), "Assets", "logo.png"),
                 Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "assets", "logo.png"),
-                @"C:\Users\DELL 7050\TMS\task-management-backend\DigiTask.Infrastructure\Assets\logo.png",
-                @"C:\Users\DELL 7050\TMS\task-management-backend\DigiTask.Api\wwwroot\assets\logo.png",
-                @"C:\Users\DELL 7050\.gemini\antigravity\brain\abcca546-57c8-4e66-994e-fa5fbf82ab0d\.user_uploaded\media_1794983472970_28b14003.png",
-                @"C:\Users\DELL 7050\TMS\task-management\src\assets\digicherry-logo.png"
+                @"C:\Users\Lenovo\TMS\task-management-backend\DigiTask.Infrastructure\Assets\logo.png",
+                @"C:\Users\Lenovo\TMS\task-management-backend\DigiTask.Api\Assets\logo.png",
+                @"C:\Users\Lenovo\TMS\task-management-backend\DigiTask.Api\wwwroot\assets\logo.png",
+                @"C:\Users\Lenovo\TMS\task-management\src\assets\digicherry-logo.png"
             };
 
             foreach (var path in candidatePaths)
@@ -53,19 +73,19 @@ namespace DigiTask.Infrastructure.Services
                 catch { }
             }
 
+            // 3. Search up parent directories
             try
             {
-                var asm = Assembly.GetExecutingAssembly();
-                var resourceName = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("logo.png", StringComparison.OrdinalIgnoreCase));
-                if (!string.IsNullOrEmpty(resourceName))
+                var current = new DirectoryInfo(Directory.GetCurrentDirectory());
+                for (int i = 0; i < 5 && current != null; i++)
                 {
-                    using var stream = asm.GetManifestResourceStream(resourceName);
-                    if (stream != null)
-                    {
-                        using var ms = new MemoryStream();
-                        stream.CopyTo(ms);
-                        return ms.ToArray();
-                    }
+                    var p1 = Path.Combine(current.FullName, "task-management", "src", "assets", "digicherry-logo.png");
+                    if (File.Exists(p1)) return File.ReadAllBytes(p1);
+
+                    var p2 = Path.Combine(current.FullName, "DigiTask.Infrastructure", "Assets", "logo.png");
+                    if (File.Exists(p2)) return File.ReadAllBytes(p2);
+
+                    current = current.Parent;
                 }
             }
             catch { }
@@ -159,7 +179,7 @@ namespace DigiTask.Infrastructure.Services
                 // Company Logo on the left
                 if (_cachedLogoBytes != null && _cachedLogoBytes.Length > 0)
                 {
-                    row.ConstantItem(140).Height(38).Image(_cachedLogoBytes);
+                    row.ConstantItem(140).Height(38).Image(_cachedLogoBytes).FitArea();
                 }
                 else
                 {
@@ -203,22 +223,28 @@ namespace DigiTask.Infrastructure.Services
             double compRate = assigned > 0 ? Math.Round(((double)completed / assigned) * 100.0, 1) : 0.0;
             double compPts = Math.Round(compRate * 0.5, 1);
 
-            double onTimeRate = completed > 0 ? Math.Round(((double)doneOnTime / completed) * 100.0, 1) : (assigned == 0 ? 100.0 : 0.0);
+            double onTimeRate = (assigned > 0 && completed > 0) ? Math.Round(((double)doneOnTime / completed) * 100.0, 1) : 0.0;
             double onTimePts = Math.Round(onTimeRate * 0.3, 1);
 
             double overdueRatio = assigned > 0 ? Math.Round(((double)overdue / assigned) * 100.0, 1) : 0.0;
-            double lowOverdueRate = Math.Max(0.0, Math.Round(100.0 - overdueRatio, 1));
+            double lowOverdueRate = assigned > 0 ? Math.Max(0.0, Math.Round(100.0 - overdueRatio, 1)) : 0.0;
             double lowOverduePts = Math.Round(lowOverdueRate * 0.2, 1);
 
-            int totalScore = emp.CalculatedScore > 0
+            int totalScore = (assigned > 0 && emp.CalculatedScore > 0)
                 ? (int)Math.Round(emp.CalculatedScore)
-                : Math.Clamp((int)Math.Round(compPts + onTimePts + lowOverduePts), 0, 100);
+                : (assigned > 0 ? Math.Clamp((int)Math.Round(compPts + onTimePts + lowOverduePts), 0, 100) : 0);
 
             // Tier evaluation
             string tierLabel;
             string tierColorHex;
             string tierBgHex;
-            if (totalScore >= 85)
+            if (assigned == 0 || totalScore == 0)
+            {
+                tierLabel = "At Risk";
+                tierColorHex = "#F87171";
+                tierBgHex = "#450A0A";
+            }
+            else if (totalScore >= 85)
             {
                 tierLabel = "Excellent";
                 tierColorHex = "#10B981";
@@ -389,6 +415,23 @@ namespace DigiTask.Infrastructure.Services
                 trends = GetDefaultTrends();
             }
 
+            string breakdownTitle = "Monthly Performance Breakdown";
+            string breakdownSubtitle = $"Detailed month-by-month delivery, completion rates and tracked working time for {emp.EmployeeName}";
+            string columnHeader = "MONTH";
+
+            if (trends.Any(t => t.WeekLabel.Contains("Mon") || t.WeekLabel.Contains("Tue") || t.WeekLabel.Contains("Wed") || t.WeekLabel.Contains("Thu") || t.WeekLabel.Contains("Fri") || t.WeekLabel.Contains("Sat") || t.WeekLabel.Contains("Sun") || t.WeekLabel.Contains(",")))
+            {
+                breakdownTitle = "Daily Performance Breakdown";
+                breakdownSubtitle = $"Detailed day-by-day delivery, completion rates and tracked working time for {emp.EmployeeName}";
+                columnHeader = "DAY";
+            }
+            else if (trends.Any(t => t.WeekLabel.StartsWith("Week", StringComparison.OrdinalIgnoreCase)))
+            {
+                breakdownTitle = "Weekly Performance Breakdown";
+                breakdownSubtitle = $"Detailed week-by-week delivery, completion rates and tracked working time for {emp.EmployeeName}";
+                columnHeader = "WEEK";
+            }
+
             parentCol.Item().CornerRadius(8).Border(0.8f).BorderColor(Color.FromHex("#E2E8F0")).Background(Colors.White).Padding(11).Column(box =>
             {
                 // Header
@@ -396,8 +439,8 @@ namespace DigiTask.Infrastructure.Services
                 {
                     hdr.RelativeItem().Column(titles =>
                     {
-                        titles.Item().Text("Monthly Performance Breakdown").FontSize(11).Bold().FontColor(Color.FromHex("#0F172A"));
-                        titles.Item().PaddingTop(1).Text($"Detailed month-by-month delivery, completion rates and tracked working time for {emp.EmployeeName}")
+                        titles.Item().Text(breakdownTitle).FontSize(11).Bold().FontColor(Color.FromHex("#0F172A"));
+                        titles.Item().PaddingTop(1).Text(breakdownSubtitle)
                             .FontSize(7.2f).FontColor(Color.FromHex("#64748B"));
                     });
                 });
@@ -409,7 +452,7 @@ namespace DigiTask.Infrastructure.Services
                 {
                     tbl.ColumnsDefinition(cols =>
                     {
-                        cols.RelativeColumn(1.8f); // Month
+                        cols.RelativeColumn(1.8f); // Month/Week/Day
                         cols.RelativeColumn(1.4f); // Tasks Assigned
                         cols.RelativeColumn(1.5f); // Completed Tasks
                         cols.RelativeColumn(1.4f); // Overdue Tasks
@@ -419,7 +462,7 @@ namespace DigiTask.Infrastructure.Services
 
                     tbl.Header(header =>
                     {
-                        header.Cell().Element(HeaderStyle).Text("MONTH");
+                        header.Cell().Element(HeaderStyle).Text(columnHeader);
                         header.Cell().Element(HeaderStyle).AlignCenter().Text("ASSIGNED");
                         header.Cell().Element(HeaderStyle).AlignCenter().Text("COMPLETED");
                         header.Cell().Element(HeaderStyle).AlignCenter().Text("OVERDUE");
@@ -719,22 +762,29 @@ namespace DigiTask.Infrastructure.Services
                 double compRate = assigned > 0 ? Math.Round(((double)completed / assigned) * 100.0, 1) : 0.0;
                 double compPts = Math.Round(compRate * 0.5, 1);
 
-                double onTimeRate = completed > 0 ? Math.Round(((double)doneOnTime / completed) * 100.0, 1) : (assigned == 0 ? 100.0 : 0.0);
+                double onTimeRate = (assigned > 0 && completed > 0) ? Math.Round(((double)doneOnTime / completed) * 100.0, 1) : 0.0;
                 double onTimePts = Math.Round(onTimeRate * 0.3, 1);
 
                 double overdueRatio = assigned > 0 ? Math.Round(((double)overdue / assigned) * 100.0, 1) : 0.0;
-                double lowOverdueRate = Math.Max(0.0, Math.Round(100.0 - overdueRatio, 1));
+                double lowOverdueRate = assigned > 0 ? Math.Max(0.0, Math.Round(100.0 - overdueRatio, 1)) : 0.0;
                 double lowOverduePts = Math.Round(lowOverdueRate * 0.2, 1);
 
-                int totalScore = emp.CalculatedScore > 0
+                int totalScore = (assigned > 0 && emp.CalculatedScore > 0)
                     ? (int)Math.Round(emp.CalculatedScore)
-                    : Math.Clamp((int)Math.Round(compPts + onTimePts + lowOverduePts), 0, 100);
+                    : (assigned > 0 ? Math.Clamp((int)Math.Round(compPts + onTimePts + lowOverduePts), 0, 100) : 0);
 
                 string tierLabel;
                 string tierColorHex;
                 string tierBgHex;
                 string tierBorderHex;
-                if (totalScore >= 85)
+                if (assigned == 0 || totalScore == 0)
+                {
+                    tierLabel = "At Risk";
+                    tierColorHex = "#f87171";
+                    tierBgHex = "rgba(248, 113, 113, 0.15)";
+                    tierBorderHex = "rgba(248, 113, 113, 0.35)";
+                }
+                else if (totalScore >= 85)
                 {
                     tierLabel = "Excellent";
                     tierColorHex = "#10b981";
@@ -770,6 +820,23 @@ namespace DigiTask.Infrastructure.Services
 
                 var trends = emp.WeeklyTrends ?? new List<WeeklyDeliveryTrendDto>();
                 if (trends.Count == 0) trends = GetDefaultTrends();
+
+                string breakdownTitle = "Monthly Performance Breakdown";
+                string breakdownSubtitle = $"Detailed month-by-month delivery, completion rates and tracked working time for {emp.EmployeeName}";
+                string columnHeader = "MONTH";
+
+                if (trends.Any(t => t.WeekLabel.Contains("Mon") || t.WeekLabel.Contains("Tue") || t.WeekLabel.Contains("Wed") || t.WeekLabel.Contains("Thu") || t.WeekLabel.Contains("Fri") || t.WeekLabel.Contains("Sat") || t.WeekLabel.Contains("Sun") || t.WeekLabel.Contains(",")))
+                {
+                    breakdownTitle = "Daily Performance Breakdown";
+                    breakdownSubtitle = $"Detailed day-by-day delivery, completion rates and tracked working time for {emp.EmployeeName}";
+                    columnHeader = "DAY";
+                }
+                else if (trends.Any(t => t.WeekLabel.StartsWith("Week", StringComparison.OrdinalIgnoreCase)))
+                {
+                    breakdownTitle = "Weekly Performance Breakdown";
+                    breakdownSubtitle = $"Detailed week-by-week delivery, completion rates and tracked working time for {emp.EmployeeName}";
+                    columnHeader = "WEEK";
+                }
 
                 string initials = GetInitials(emp.EmployeeName);
                 string periodStr = !string.IsNullOrWhiteSpace(summary?.FilterLabel) ? summary.FilterLabel : "Last 6 Months";
@@ -860,14 +927,14 @@ namespace DigiTask.Infrastructure.Services
         <div class=""sec-card"">
             <div class=""sec-hdr"">
                 <div>
-                    <div class=""sec-title"">Monthly Performance Breakdown</div>
-                    <div class=""sec-sub"">Detailed month-by-month delivery, completion rates and tracked working time for {emp.EmployeeName}</div>
+                    <div class=""sec-title"">{breakdownTitle}</div>
+                    <div class=""sec-sub"">{breakdownSubtitle}</div>
                 </div>
             </div>
             <table class=""monthly-table"">
                 <thead>
                     <tr>
-                        <th>MONTH</th>
+                        <th>{columnHeader}</th>
                         <th>ASSIGNED</th>
                         <th>COMPLETED</th>
                         <th>OVERDUE</th>

@@ -1,4 +1,4 @@
-﻿
+
 using DigiTask.Application.Interfaces;
 using DigiTask.Application.Common.Helpers;
 using DigiTask.Application.Common.Validation;
@@ -77,6 +77,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTaskStatus
                     NewValue = request.Status.ToString(),
                     CreatedAt = _dateTimeProvider.Now
                 });
+
+                task.WorkedHours = Math.Round(TaskMetricsHelper.CalculateTotalWorkingHours(task, _dateTimeProvider.Now), 2);
 
                 int notifyUserId;
                 RoleType notifyRole;

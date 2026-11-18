@@ -302,6 +302,10 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             
             await _subTaskRepository.UpdateAsync(subTask);
 
+            // Keep parent task worked hours synchronized
+            task.WorkedHours = Math.Round(TaskMetricsHelper.CalculateTotalWorkingHours(task, _dateTimeProvider.Now), 2);
+            await _taskRepository.UpdateAsync(task);
+
             var assignedEmployee =
                 await _employeeRepository.GetByIdAsync(subTask.AssignedToId);
 
