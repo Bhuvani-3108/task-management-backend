@@ -61,7 +61,39 @@ namespace DigiTask.Application.Common.Helpers
         public static TimeSpan CalculateWorkingTimeSpan(TaskEntity task, DateTime? asOf = null)
         {
             var now = asOf ?? DateTime.UtcNow;
-            var startTime = task.CreatedAt;
+
+            // Start time: when task entered InProgress
+            DateTime? inProgressStartTime = task.StartedAt;
+
+            if (!inProgressStartTime.HasValue && task.Activities != null)
+            {
+                var inProgressAct = task.Activities
+                    .Where(a => a.ActivityType == TaskActivityType.StatusChanged &&
+                                (a.NewValue == nameof(TaskStatusType.InProgress) || a.NewValue == "InProgress" || a.NewValue == "In Progress"))
+                    .OrderBy(a => a.CreatedAt)
+                    .FirstOrDefault();
+
+                if (inProgressAct != null)
+                {
+                    inProgressStartTime = inProgressAct.CreatedAt;
+                }
+            }
+
+            // If task is currently InProgress or Completed, but startedAt wasn't recorded, fallback to CreatedAt
+            if (!inProgressStartTime.HasValue)
+            {
+                if (task.Status == TaskStatusType.InProgress || IsTaskCompleted(task.Status))
+                {
+                    inProgressStartTime = task.CreatedAt;
+                }
+                else
+                {
+                    // Task has not entered InProgress yet
+                    return TimeSpan.Zero;
+                }
+            }
+
+            var startTime = inProgressStartTime.Value;
 
             bool isCompleted = IsTaskCompleted(task.Status);
             DateTime endTime = isCompleted
@@ -99,7 +131,7 @@ namespace DigiTask.Application.Common.Helpers
                     TimeSpan activeTime = TimeSpan.Zero;
                     var currentTime = startTime;
 
-                    TaskStatusType currentStatus = TaskStatusType.ToDo;
+                    TaskStatusType currentStatus = TaskStatusType.InProgress;
                     if (Enum.TryParse<TaskStatusType>(statusChanges[0].OldValue, true, out var initialParsed))
                     {
                         currentStatus = initialParsed;
@@ -115,7 +147,7 @@ namespace DigiTask.Application.Common.Helpers
 
                         if (changeTime > currentTime)
                         {
-                            if (currentStatus != TaskStatusType.OnHold)
+                            if (currentStatus == TaskStatusType.InProgress)
                             {
                                 activeTime += (changeTime - currentTime);
                             }
@@ -136,7 +168,7 @@ namespace DigiTask.Application.Common.Helpers
 
                     if (currentTime < endTime)
                     {
-                        if (currentStatus != TaskStatusType.OnHold && !IsTaskCompleted(currentStatus))
+                        if (currentStatus == TaskStatusType.InProgress)
                         {
                             activeTime += (endTime - currentTime);
                         }
@@ -157,7 +189,36 @@ namespace DigiTask.Application.Common.Helpers
         public static TimeSpan CalculateWorkingTimeSpan(SubTaskEntity subTask, DateTime? asOf = null)
         {
             var now = asOf ?? DateTime.UtcNow;
-            var startTime = subTask.CreatedAt;
+
+            DateTime? inProgressStartTime = subTask.StartedAt;
+
+            if (!inProgressStartTime.HasValue && subTask.Activities != null)
+            {
+                var inProgressAct = subTask.Activities
+                    .Where(a => a.ActivityType == SubTaskActivityType.StatusChanged &&
+                                (a.NewValue == nameof(TaskStatusType.InProgress) || a.NewValue == "InProgress" || a.NewValue == "In Progress"))
+                    .OrderBy(a => a.CreatedAt)
+                    .FirstOrDefault();
+
+                if (inProgressAct != null)
+                {
+                    inProgressStartTime = inProgressAct.CreatedAt;
+                }
+            }
+
+            if (!inProgressStartTime.HasValue)
+            {
+                if (subTask.Status == TaskStatusType.InProgress || IsTaskCompleted(subTask.Status))
+                {
+                    inProgressStartTime = subTask.CreatedAt;
+                }
+                else
+                {
+                    return TimeSpan.Zero;
+                }
+            }
+
+            var startTime = inProgressStartTime.Value;
 
             bool isCompleted = IsTaskCompleted(subTask.Status);
             DateTime endTime = isCompleted
@@ -195,7 +256,7 @@ namespace DigiTask.Application.Common.Helpers
                     TimeSpan activeTime = TimeSpan.Zero;
                     var currentTime = startTime;
 
-                    TaskStatusType currentStatus = TaskStatusType.ToDo;
+                    TaskStatusType currentStatus = TaskStatusType.InProgress;
                     if (Enum.TryParse<TaskStatusType>(statusChanges[0].OldValue, true, out var initialParsed))
                     {
                         currentStatus = initialParsed;
@@ -211,7 +272,7 @@ namespace DigiTask.Application.Common.Helpers
 
                         if (changeTime > currentTime)
                         {
-                            if (currentStatus != TaskStatusType.OnHold)
+                            if (currentStatus == TaskStatusType.InProgress)
                             {
                                 activeTime += (changeTime - currentTime);
                             }
@@ -232,7 +293,7 @@ namespace DigiTask.Application.Common.Helpers
 
                     if (currentTime < endTime)
                     {
-                        if (currentStatus != TaskStatusType.OnHold && !IsTaskCompleted(currentStatus))
+                        if (currentStatus == TaskStatusType.InProgress)
                         {
                             activeTime += (endTime - currentTime);
                         }

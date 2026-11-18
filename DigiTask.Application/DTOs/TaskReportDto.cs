@@ -38,6 +38,7 @@ namespace DigiTask.Application.DTOs
         public int EmployeeId { get; set; }
         public string EmployeeCode { get; set; } = string.Empty; // e.g. "EMP001"
         public string EmployeeName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
         public DepartmentType? Department { get; set; }
         public string DepartmentName { get; set; } = string.Empty;
         public DesignationType? Designation { get; set; }
@@ -53,6 +54,17 @@ namespace DigiTask.Application.DTOs
         public int InProgressCount { get; set; }
         public int PendingCount { get; set; }
         public int PendingOverdueCount { get; set; }
+
+        // Parity with Frontend Performance Dashboard
+        public int DoneOnTimeCount { get; set; }
+        public int OverdueCount { get; set; }
+        public double CalculatedScore { get; set; }
+        public string ScoreDelta { get; set; } = "+0.0 vs previous";
+        public string DeltaType { get; set; } = "up";
+        public double LowOverdueRate { get; set; }
+        public double CompletionPoints { get; set; }
+        public double OnTimePoints { get; set; }
+        public double LowOverduePoints { get; set; }
 
         public double TotalWorkedHours { get; set; }
         public string FormattedWorkedTime { get; set; } = string.Empty;
@@ -85,6 +97,8 @@ namespace DigiTask.Application.DTOs
         public string SliceLabel { get => WeekLabel; set => WeekLabel = value; }
         public int AssignedCount { get; set; }
         public int CompletedCount { get; set; }
+        public int OverdueCount { get; set; }
+        public int Score { get; set; }
         public double TrackedHours { get; set; }
         public string FormattedTrackedTime { get; set; } = string.Empty;
     }

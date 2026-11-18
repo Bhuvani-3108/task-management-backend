@@ -792,13 +792,29 @@ namespace DigiTask.Infrastructure.Repositories
                 }
 
                 int completedTotal = completedOnTimeCount + completedOverdueCount;
-                double onTimeRate = completedTotal > 0
-                    ? Math.Round((completedOnTimeCount * 100.0) / completedTotal, 1)
-                    : 0;
+                int doneOnTime = completedOnTimeCount;
+                int overdueTotal = completedOverdueCount + pendingOverdueCount;
 
-                double completionRate = empTasks.Count > 0
-                    ? Math.Round((completedTotal * 100.0) / empTasks.Count, 1)
-                    : 0;
+                // Rates & Points matching Frontend EmployeeDetailPanel.jsx
+                double compRateNum = empTasks.Count > 0 ? ((double)completedTotal / empTasks.Count) * 100.0 : 0.0;
+                double compRate = Math.Round(compRateNum, 1);
+                double compPts = Math.Round(compRateNum * 0.5, 1);
+
+                double onTimeRateNum = completedTotal > 0 ? ((double)doneOnTime / completedTotal) * 100.0 : (empTasks.Count == 0 ? 100.0 : 0.0);
+                double onTimeRate = Math.Round(onTimeRateNum, 1);
+                double onTimePts = Math.Round(onTimeRateNum * 0.3, 1);
+
+                double overdueRatio = empTasks.Count > 0 ? ((double)overdueTotal / empTasks.Count) * 100.0 : 0.0;
+                double lowOverdueRateNum = Math.Max(0.0, 100.0 - overdueRatio);
+                double lowOverdueRate = Math.Round(lowOverdueRateNum, 1);
+                double lowOverduePts = Math.Round(lowOverdueRateNum * 0.2, 1);
+
+                int calcScore = Math.Clamp((int)Math.Round(compPts + onTimePts + lowOverduePts), 0, 100);
+
+                string rating = calcScore >= 85 ? "Excellent"
+                    : calcScore >= 70 ? "Good"
+                    : calcScore >= 50 ? "Needs Improvement"
+                    : "At Risk";
 
                 double avgHours = empTasks.Count > 0
                     ? Math.Round(totalEmpHours / empTasks.Count, 1)
@@ -832,16 +848,26 @@ namespace DigiTask.Infrastructure.Repositories
 
                         var wAssigned = empTasks.Count(t => t.CreatedAt >= wStart && t.CreatedAt < wEnd);
                         var wCompleted = empTasks.Count(t => t.CompletedAt.HasValue && t.CompletedAt.Value >= wStart && t.CompletedAt.Value < wEnd);
+                        var wOverdue = empTasks.Count(t => 
+                            (t.CompletedAt.HasValue && t.CompletedAt.Value >= wStart && t.CompletedAt.Value < wEnd && TaskMetricsHelper.IsTaskCompletedOverdue(t)) ||
+                            (!t.CompletedAt.HasValue && t.CreatedAt >= wStart && t.CreatedAt < wEnd && TaskMetricsHelper.IsTaskPendingOverdue(t, now)));
+
                         var wHours = empTasks
                             .Where(t => (t.CompletedAt.HasValue && t.CompletedAt.Value >= wStart && t.CompletedAt.Value < wEnd) ||
                                         (t.CreatedAt >= wStart && t.CreatedAt < wEnd))
                             .Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now));
+
+                        int wScore = wAssigned > 0
+                            ? Math.Clamp((int)Math.Round(((double)wCompleted / wAssigned) * 70.0 + (100.0 - ((double)wOverdue / wAssigned) * 100.0) * 0.3), 0, 100)
+                            : 0;
 
                         weeklyTrends.Add(new WeeklyDeliveryTrendDto
                         {
                             WeekLabel = $"Week {w}",
                             AssignedCount = wAssigned,
                             CompletedCount = wCompleted,
+                            OverdueCount = wOverdue,
+                            Score = wScore,
                             TrackedHours = Math.Round(wHours, 2),
                             FormattedTrackedTime = TaskMetricsHelper.FormatWorkingTime(wHours)
                         });
@@ -863,31 +889,38 @@ namespace DigiTask.Infrastructure.Repositories
 
                         var mAssigned = empTasks.Count(t => t.CreatedAt >= mStart && t.CreatedAt < mEnd);
                         var mCompleted = empTasks.Count(t => t.CompletedAt.HasValue && t.CompletedAt.Value >= mStart && t.CompletedAt.Value < mEnd);
+                        var mOverdue = empTasks.Count(t => 
+                            (t.CompletedAt.HasValue && t.CompletedAt.Value >= mStart && t.CompletedAt.Value < mEnd && TaskMetricsHelper.IsTaskCompletedOverdue(t)) ||
+                            (!t.CompletedAt.HasValue && t.CreatedAt >= mStart && t.CreatedAt < mEnd && TaskMetricsHelper.IsTaskPendingOverdue(t, now)));
+
                         var mHours = empTasks
                             .Where(t => (t.CompletedAt.HasValue && t.CompletedAt.Value >= mStart && t.CompletedAt.Value < mEnd) ||
                                         (t.CreatedAt >= mStart && t.CreatedAt < mEnd))
                             .Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now));
+
+                        int mScore = mAssigned > 0
+                            ? Math.Clamp((int)Math.Round(((double)mCompleted / mAssigned) * 70.0 + (100.0 - ((double)mOverdue / mAssigned) * 100.0) * 0.3), 0, 100)
+                            : 0;
 
                         weeklyTrends.Add(new WeeklyDeliveryTrendDto
                         {
                             WeekLabel = mDate.ToString("MMM", CultureInfo.InvariantCulture),
                             AssignedCount = mAssigned,
                             CompletedCount = mCompleted,
+                            OverdueCount = mOverdue,
+                            Score = mScore,
                             TrackedHours = Math.Round(mHours, 2),
                             FormattedTrackedTime = TaskMetricsHelper.FormatWorkingTime(mHours)
                         });
                     }
                 }
 
-                string rating = completedTotal == 0
-                    ? "Pending"
-                    : (onTimeRate >= 90 ? "Excellent" : onTimeRate >= 70 ? "Good" : "Needs Attention");
-
                 employeeReports.Add(new EmployeeReportItemDto
                 {
                     EmployeeId = emp.Id,
                     EmployeeCode = $"EMP{emp.Id:D3}",
                     EmployeeName = $"{emp.FirstName} {emp.LastName}".Trim(),
+                    Email = emp.Email ?? string.Empty,
                     Department = emp.Department,
                     DepartmentName = TaskMetricsHelper.FormatDepartment(emp.Department),
                     Designation = emp.Designation,
@@ -902,6 +935,15 @@ namespace DigiTask.Infrastructure.Repositories
                     InProgressCount = inProgressCount,
                     PendingCount = pendingCount,
                     PendingOverdueCount = pendingOverdueCount,
+                    DoneOnTimeCount = doneOnTime,
+                    OverdueCount = overdueTotal,
+                    CalculatedScore = calcScore,
+                    ScoreDelta = "+0.0 vs previous",
+                    DeltaType = "up",
+                    LowOverdueRate = lowOverdueRate,
+                    CompletionPoints = compPts,
+                    OnTimePoints = onTimePts,
+                    LowOverduePoints = lowOverduePts,
                     TotalWorkedHours = Math.Round(totalEmpHours, 2),
                     FormattedWorkedTime = TaskMetricsHelper.FormatWorkingTime(totalEmpHours),
                     AverageWorkedHours = avgHours,
@@ -913,7 +955,7 @@ namespace DigiTask.Infrastructure.Repositories
                     FormattedEstimatedTime = TaskMetricsHelper.FormatWorkingTime(estimatedHours),
                     TimeUsedVsEstimatePercent = timeUsedVsEstimate,
                     OnTimeRate = onTimeRate,
-                    CompletionRate = completionRate,
+                    CompletionRate = compRate,
                     Rating = rating,
                     IsMonthlyTrend = !isSingleMonth,
                     TrendSectionTitle = trendSectionTitle,
