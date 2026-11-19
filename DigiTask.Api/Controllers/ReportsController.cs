@@ -158,6 +158,45 @@ namespace DigiTask.Api.Controllers
             return await GetReportPdf(department, employeeId, filterType, month, year, startDate, endDate, download: true);
         }
 
+        [HttpGet("download-all-employees-summary-pdf")]
+        public async Task<IActionResult> DownloadAllEmployeesSummaryPdf(
+            [FromQuery] string? filterType = "last-6-months",
+            [FromQuery] int? month = null,
+            [FromQuery] int? year = null,
+            [FromQuery] DateTime? startDate = null,
+            [FromQuery] DateTime? endDate = null)
+        {
+            var (currentUserId, currentUserEmail, role) = GetUserContext();
+            if (role != RoleType.SuperAdmin)
+            {
+                return Forbid();
+            }
+
+            var query = new GetTaskReportQuery
+            {
+                FilterType = filterType,
+                Month = month,
+                Year = year,
+                StartDate = startDate,
+                EndDate = endDate,
+                CurrentUserId = currentUserId,
+                CurrentUserEmail = currentUserEmail,
+                CurrentUserRole = role
+            };
+
+            var result = await _mediator.Send(query);
+            if (result.EmployeeReports.Count == 0)
+            {
+                return NotFound("No employee performance data was found for the requested period.");
+            }
+
+            var pdfBytes = _pdfService.GenerateAllEmployeesSummaryPdf(result);
+            var cleanLabel = (result.Summary?.FilterLabel ?? "Report").Replace(" ", "_").Replace("-", "_");
+            var fileName = $"DigiTask_All_Employees_Summary_{cleanLabel}_{DateTime.UtcNow:yyyyMMdd}.pdf";
+
+            return File(pdfBytes, "application/pdf", fileName);
+        }
+
         [HttpGet("view")]
         public async Task<IActionResult> ViewReportHtml(
             [FromQuery] DepartmentType? department,

@@ -115,6 +115,150 @@ namespace DigiTask.Infrastructure.Services
             return document.GeneratePdf();
         }
 
+        public byte[] GenerateAllEmployeesSummaryPdf(TaskReportDto report, string companyName = "DigiCHERRY Private Limited")
+        {
+            var summary = report.Summary ?? new ReportPeriodSummaryDto();
+            var employees = (report.EmployeeReports ?? new List<EmployeeReportItemDto>())
+                .OrderBy(employee => employee.EmployeeName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (employees.Count == 0)
+            {
+                throw new InvalidOperationException("No employee performance data is available for this report.");
+            }
+
+            var document = Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.ContinuousSize(PageSizes.A4.Landscape().Width, Unit.Point);
+                    page.Margin(20, Unit.Point);
+                    page.PageColor(Colors.White);
+                    page.DefaultTextStyle(x => x.FontSize(8).FontFamily("Arial").FontColor(Color.FromHex("#0F172A")));
+
+                    page.Header().Element(c => ComposeAllEmployeesSummaryHeader(c, summary.FilterLabel, employees.Count));
+                    page.Content().MinHeight(PageSizes.A4.Landscape().Height - 150, Unit.Point).Column(content =>
+                    {
+                        content.Item().PaddingTop(8).Table(table =>
+                        {
+                            table.ColumnsDefinition(columns =>
+                            {
+                                columns.RelativeColumn(2.5f);
+                                columns.RelativeColumn(1.7f);
+                                columns.RelativeColumn(1.4f);
+                                columns.ConstantColumn(42);
+                                columns.ConstantColumn(58);
+                                columns.ConstantColumn(42);
+                                columns.ConstantColumn(64);
+                                columns.ConstantColumn(42);
+                                columns.ConstantColumn(48);
+                                columns.ConstantColumn(40);
+                            });
+
+                            table.Header(header =>
+                            {
+                                header.Cell().Element(SummaryHeaderCell).Text("EMPLOYEE");
+                                header.Cell().Element(SummaryHeaderCell).Text("DEPARTMENT");
+                                header.Cell().Element(SummaryHeaderCell).Text("DESIGNATION");
+                                header.Cell().Element(SummaryHeaderCell).AlignCenter().Text("ASSIGNED");
+                                header.Cell().Element(SummaryHeaderCell).AlignCenter().Text("COMPLETED");
+                                header.Cell().Element(SummaryHeaderCell).AlignCenter().Text("OVERDUE");
+                                header.Cell().Element(SummaryHeaderCell).AlignCenter().Text("IN PROGRESS");
+                                header.Cell().Element(SummaryHeaderCell).AlignCenter().Text("PENDING");
+                                header.Cell().Element(SummaryHeaderCell).AlignCenter().Text("ON-TIME");
+                                header.Cell().Element(SummaryHeaderCell).AlignCenter().Text("SCORE");
+                            });
+
+                            for (var index = 0; index < employees.Count; index++)
+                            {
+                                var employee = employees[index];
+                                var alternate = index % 2 == 1;
+                                var employeeName = string.IsNullOrWhiteSpace(employee.EmployeeName) ? "—" : employee.EmployeeName;
+                                var departmentName = string.IsNullOrWhiteSpace(employee.DepartmentName) ? "—" : employee.DepartmentName;
+                                var designationName = string.IsNullOrWhiteSpace(employee.DesignationName) ? "—" : employee.DesignationName;
+
+                                table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).Text(employeeName).SemiBold();
+                                table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).Text(departmentName);
+                                table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).Text(designationName);
+                                table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).AlignCenter().Text(employee.TotalAssigned.ToString(CultureInfo.InvariantCulture));
+                                table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).AlignCenter().Text(employee.CompletedCount.ToString(CultureInfo.InvariantCulture));
+                                table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).AlignCenter().Text(employee.OverdueCount.ToString(CultureInfo.InvariantCulture));
+                                table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).AlignCenter().Text(employee.InProgressCount.ToString(CultureInfo.InvariantCulture));
+                                table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).AlignCenter().Text(employee.PendingCount.ToString(CultureInfo.InvariantCulture));
+                                table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).AlignCenter().Text($"{employee.OnTimeRate.ToString("0.0", CultureInfo.InvariantCulture)}%");
+                                table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).AlignCenter().Text(Math.Round(employee.CalculatedScore).ToString("0", CultureInfo.InvariantCulture)).Bold();
+                            }
+                        });
+                    });
+                    page.Footer().Element(c => ComposeRunningFooter(c, 1));
+                });
+            });
+
+            return document.GeneratePdf();
+        }
+
+        private static IContainer SummaryHeaderCell(IContainer cell) =>
+            cell.Background(Color.FromHex("#182357"))
+                .PaddingVertical(7)
+                .PaddingHorizontal(5)
+                .AlignMiddle()
+                .DefaultTextStyle(x => x.FontSize(6.1f).FontColor(Colors.White).Bold());
+
+        private static IContainer SummaryBodyCell(IContainer cell, bool alternate) =>
+            cell.Background(alternate ? Color.FromHex("#F8FAFC") : Colors.White)
+                .BorderBottom(0.5f)
+                .BorderColor(Color.FromHex("#E2E8F0"))
+                .PaddingVertical(4)
+                .PaddingHorizontal(5)
+                .DefaultTextStyle(x => x.FontSize(7.2f).FontColor(Color.FromHex("#334155")));
+
+        private void ComposeAllEmployeesSummaryHeader(IContainer container, string? periodLabel, int employeeCount)
+        {
+            container.Column(header =>
+            {
+                header.Item().PaddingBottom(9).Row(row =>
+                {
+                    if (_cachedLogoBytes != null && _cachedLogoBytes.Length > 0)
+                    {
+                        row.ConstantItem(140).Height(38).Image(_cachedLogoBytes).FitArea();
+                    }
+                    else
+                    {
+                        row.ConstantItem(140).Column(logoText =>
+                        {
+                            logoText.Item().Text("DigiCHERRY").FontSize(15).Bold().FontColor(Color.FromHex("#16103A"));
+                            logoText.Item().Text("PRIVATE LIMITED").FontSize(6.5f).Bold().FontColor(Color.FromHex("#64748B"));
+                        });
+                    }
+
+                    row.RelativeItem().AlignRight().AlignMiddle().Column(meta =>
+                    {
+                        meta.Item().Text("EXECUTIVE PERFORMANCE AUDIT")
+                            .FontSize(11).Bold().FontColor(Color.FromHex("#0F172A"));
+                        meta.Item().PaddingTop(3).Text($"Generated: {DateTime.Now:dd MMM yyyy}")
+                            .FontSize(7.5f).FontColor(Color.FromHex("#64748B"));
+                    });
+                });
+
+                header.Item().Background(Color.FromHex("#182357")).PaddingHorizontal(12).PaddingVertical(8).Row(row =>
+                {
+                    row.RelativeItem().Column(title =>
+                    {
+                        title.Item().Text("ALL EMPLOYEES PERFORMANCE SUMMARY")
+                            .FontSize(13).Bold().FontColor(Colors.White);
+                        title.Item().PaddingTop(3).Text($"Period: {periodLabel ?? "All periods"}")
+                            .FontSize(8).FontColor(Color.FromHex("#D7DDF5"));
+                    });
+
+                    row.ConstantItem(100).AlignRight().AlignMiddle()
+                        .Text($"{employeeCount} EMPLOYEES")
+                        .FontSize(7).Bold().FontColor(Colors.White);
+                });
+
+                header.Item().PaddingTop(7).LineHorizontal(0.7f).LineColor(Color.FromHex("#CBD5E1"));
+            });
+        }
+
         private void ComposeEmployeeReport(IDocumentContainer container, ReportPeriodSummaryDto summary, EmployeeReportItemDto emp, int pageNum)
         {
             container.Page(page =>
