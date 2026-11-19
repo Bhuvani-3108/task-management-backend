@@ -41,8 +41,7 @@ namespace DigiTask.Application.DTOs
         public string Email { get; set; } = string.Empty;
         public DepartmentType? Department { get; set; }
         public string DepartmentName { get; set; } = string.Empty;
-        public DesignationType? Designation { get; set; }
-        public string DesignationName { get; set; } = string.Empty;
+        public string Designation { get; set; } = string.Empty;
         public RoleType Role { get; set; }
         public string RoleName { get; set; } = string.Empty;
         public string? ProfileImageUrl { get; set; }

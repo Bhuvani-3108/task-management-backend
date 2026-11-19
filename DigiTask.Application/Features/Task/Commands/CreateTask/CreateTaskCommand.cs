@@ -1,3 +1,4 @@
+using DigiTask.Application.Common.Helpers;
 using DigiTask.Application.Common.Validation;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
@@ -6,6 +7,9 @@ using DigiTask.Core.Enum;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Extensions.Configuration;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
 {
@@ -13,7 +17,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
     {
         public string TaskName { get; set; } = string.Empty;
 
-        public DepartmentType Department { get; set; }
+        public int Department { get; set; }
         public List<int> AssignedToIds { get; set; } = new();
 
         [BindNever]
@@ -41,6 +45,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
         private readonly INotificationService _notificationService;
         private readonly IUserDisplayService _userDisplayService;
         private readonly IEmailService _emailService;
+        private readonly IConfiguration _configuration;
 
 
         public CreateTaskCommandHandler(
@@ -50,7 +55,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
             IFileService fileService,
             IUserDisplayService userDisplayService,
             INotificationService notificationService,
-            IEmailService emailService)
+            IEmailService emailService,
+            IConfiguration configuration)
 
         {
             _taskRepository = taskRepository;
@@ -60,6 +66,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
             _notificationService = notificationService;
             _userDisplayService = userDisplayService;
             _emailService = emailService;
+            _configuration = configuration;
 
 
         }
@@ -80,8 +87,9 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
                 if (!employee.IsActive)
                     throw new ArgumentException("Cannot assign task to an inactive employee.");
 
-                if (employee.Department != request.Department)
+                if ((int)employee.Department != request.Department)
                     throw new ArgumentException("Selected employee does not belong to the selected department.");
+
             }
 
             var assignedByName =
@@ -92,7 +100,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
             var task = new TaskEntity
             {
                 TaskName = request.TaskName.Trim(),
-                Department = request.Department,
+                Department = (DepartmentType)request.Department,
                 AssignedToId = request.AssignedToIds.First(),
                 AssignedById = request.AssignedById,
                 Deadline = request.Deadline,
@@ -156,12 +164,10 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
             if (createdTask == null)
                 throw new KeyNotFoundException("Task not found.");
 
-            foreach (var employeeId in request.AssignedToIds)
+            var emailRecipients = new List<EmployeeEntity>();
+            foreach (var assignee in createdTask.TaskAssignees)
             {
-                var employee = await _employeeRepository.GetByIdAsync(employeeId);
-
-                if (employee == null)
-                    continue;
+                var employee = assignee.Employee;
 
                 if (employee.Id == request.AssignedById &&
                     employee.Role == request.AssignedByRole)
@@ -171,23 +177,25 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
 
                 await _notificationService.SendNotificationAsync(
                     employee.Id,
-                    employee.Role,   // <-- Use actual role
+                    employee.Role,
                     "New Task Assigned",
                     $"New task '{createdTask.TaskName}' assigned by {assignedByName}.",
                     NotificationType.TaskAssigned,
                     createdTask.Id);
 
-                var taskUrl = $"http://localhost:5173/dashboard?taskId={createdTask.Id}";
+                emailRecipients.Add(employee);
+            }
 
-                await _emailService.SendTaskAssignedEmailAsync(
+            var taskUrl = ClientAppUrlHelper.GetTaskUrl(_configuration, createdTask.Id);
+            await Task.WhenAll(emailRecipients.Select(employee =>
+                _emailService.SendTaskAssignedEmailAsync(
                     employee.Email,
                     assignedByName,
                     createdTask.TaskName,
                     createdTask.Priority.ToString(),
                     createdTask.Deadline,
                     taskUrl,
-                    "assigned a task to you.");
-            }
+                    "assigned a task to you.")));
 
             return new TaskDto
             {

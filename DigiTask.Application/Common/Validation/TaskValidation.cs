@@ -16,6 +16,7 @@ namespace DigiTask.Application.Common.Validation
             IDateTimeProvider dateTimeProvider)
         {
             ValidateTask(request.TaskName);
+            ValidateDepartment(request.Department);
 
             ValidateAssignedEmployees(request.AssignedToIds);
 
@@ -27,6 +28,8 @@ namespace DigiTask.Application.Common.Validation
             TaskEntity task)
         {
             ValidateTaskExists(task);
+            if (request.Department.HasValue)
+                ValidateDepartment(request.Department.Value);
 
             if (request.AssignedToIds != null)
             {
@@ -56,7 +59,12 @@ namespace DigiTask.Application.Common.Validation
                 throw new ArgumentException(
                     "Task Name is required.");
             }
+        }
 
+        private static void ValidateDepartment(int departmentId)
+        {
+            if (departmentId <= 0)
+                throw new ArgumentException("Invalid department.");
         }
 
         private static void ValidateAssignedEmployees(

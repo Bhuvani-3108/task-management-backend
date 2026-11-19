@@ -30,7 +30,7 @@ namespace DigiTask.Application.Features.Departments.Commands.DeleteDepartment
                 throw new KeyNotFoundException($"Department with ID {request.Id} not found.");
 
             // Check if active employees belong to this department before hard deleting
-            var employeesInDept = await _employeeRepository.GetByDepartmentAsync((DepartmentType)request.Id);
+            var employeesInDept = await _employeeRepository.GetByDepartmentAsync(request.Id);
             if (employeesInDept.Any())
             {
                 throw new InvalidOperationException($"Cannot delete department '{department.DepartmentName}' because {employeesInDept.Count} active employee(s) are assigned to it.");

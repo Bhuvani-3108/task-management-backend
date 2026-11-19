@@ -175,7 +175,7 @@ namespace DigiTask.Infrastructure.Services
                                 var alternate = index % 2 == 1;
                                 var employeeName = string.IsNullOrWhiteSpace(employee.EmployeeName) ? "—" : employee.EmployeeName;
                                 var departmentName = string.IsNullOrWhiteSpace(employee.DepartmentName) ? "—" : employee.DepartmentName;
-                                var designationName = string.IsNullOrWhiteSpace(employee.DesignationName) ? "—" : employee.DesignationName;
+                                var designationName = string.IsNullOrWhiteSpace(employee.Designation) ? "—" : employee.Designation;
 
                                 table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).Text(employeeName).SemiBold();
                                 table.Cell().Element(cell => SummaryBodyCell(cell, alternate)).Text(departmentName);
@@ -424,7 +424,7 @@ namespace DigiTask.Infrastructure.Services
 
                             // Designation & Period
                             badges.RelativeItem().PaddingLeft(6)
-                                .Text($"{emp.DesignationName} • {periodLabel}")
+                                .Text($"{emp.Designation} • {periodLabel}")
                                 .FontSize(7.5f).FontColor(Color.FromHex("#CBD5E1"));
                         });
 
@@ -958,7 +958,7 @@ namespace DigiTask.Infrastructure.Services
                     <h2>{emp.EmployeeName}</h2>
                     <div class=""hero-badges"">
                         <span class=""dept-tag"">‹›  {emp.DepartmentName}</span>
-                        <span class=""desig-period"">{emp.DesignationName} • {periodStr}</span>
+                        <span class=""desig-period"">{emp.Designation} • {periodStr}</span>
                     </div>
                     {(!string.IsNullOrEmpty(emp.Email) ? $"<div class=\"hero-email\">{emp.Email}</div>" : "")}
                 </div>

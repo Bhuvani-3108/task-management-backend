@@ -16,8 +16,9 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
         public string FirstName { get; set; } = string.Empty;
         public string? LastName { get; set; }
         public string? Email { get; set; }
-        public DesignationType Designation { get; set; }
-        public DepartmentType Department { get; set; }
+        public string Designation { get; set; } = string.Empty;
+        public int Department { get; set; }
+        public bool? IsActive { get; set; }
         public GenderType? Gender { get; set; }
         public RoleType Role { get; set; }
         public string PhoneNumber { get; set; } = string.Empty;
@@ -160,8 +161,10 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
                 }
             }
 
-            employee.Designation = request.Designation;
-            employee.Department = request.Department;
+            employee.Designation = request.Designation.Trim();
+            employee.Department = (DepartmentType)request.Department;
+            if (request.IsActive.HasValue)
+                employee.IsActive = request.IsActive.Value;
             employee.Gender = request.Gender;
             employee.Role = request.Role;
             employee.PhoneNumber = request.PhoneNumber.Trim();
@@ -175,6 +178,7 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
                 Email = employee.Email,
                 Designation = employee.Designation,
                 Department = employee.Department,
+                IsActive = employee.IsActive,
                 Gender = employee.Gender,
                 Role = employee.Role,
                 ProfileImageUrl = employee.ProfileImageUrl,

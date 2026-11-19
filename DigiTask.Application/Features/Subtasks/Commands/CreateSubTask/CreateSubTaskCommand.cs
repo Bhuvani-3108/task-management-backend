@@ -1,4 +1,5 @@
 ﻿
+﻿using DigiTask.Application.Common.Helpers;
 using DigiTask.Application.Common.Validation;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
@@ -6,6 +7,7 @@ using DigiTask.Core.Entities;
 using DigiTask.Core.Enum;
 using MediatR;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Extensions.Configuration;
 
 namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
 {
@@ -40,6 +42,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
         private readonly INotificationService _notificationService;
         private readonly IUserDisplayService _userDisplayService;
         private readonly IEmailService _emailService;
+        private readonly IConfiguration _configuration;
 
 
         public CreateSubTaskCommandHandler(
@@ -49,7 +52,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
             IDateTimeProvider dateTimeProvider,
             INotificationService notificationService,
             IUserDisplayService userDisplayService,
-            IEmailService emailService)
+            IEmailService emailService,
+            IConfiguration configuration)
         {
             _subTaskRepository = subTaskRepository;
             _taskRepository = taskRepository;
@@ -58,6 +62,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
             _notificationService = notificationService;
             _userDisplayService = userDisplayService;
             _emailService = emailService;
+            _configuration = configuration;
         }
 
         public async Task<SubTaskDto> Handle(
@@ -154,8 +159,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
                 NotificationType.SubTaskAssigned,
                 createdSubTask.Id);
 
-            var taskUrl =
-                $"http://localhost:5173/dashboard?taskId={createdSubTask.TaskId}";
+            var taskUrl = ClientAppUrlHelper.GetTaskUrl(_configuration, createdSubTask.TaskId);
 
 
             await _emailService.SendTaskAssignedEmailAsync(

@@ -129,6 +129,10 @@ namespace DigiTask.Infrastructure.Data
                 .Property(x => x.UserRole)
                 .HasConversion<string>();
 
+            modelBuilder.Entity<EmployeeEntity>()
+                .Property(x => x.Designation)
+                .HasMaxLength(100);
+
             modelBuilder.Entity<PasswordResetTokenEntity>(entity =>
             {
                 entity.HasKey(e => e.Id);

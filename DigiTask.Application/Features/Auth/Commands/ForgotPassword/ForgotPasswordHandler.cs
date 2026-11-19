@@ -1,7 +1,7 @@
+using DigiTask.Application.Common.Helpers;
 using DigiTask.Application.Interfaces;
 using DigiTask.Core.Entities;
 using MediatR;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
@@ -15,7 +15,6 @@ namespace DigiTask.Application.Features.Auth.Commands.ForgotPassword
         private readonly IPasswordResetTokenRepository _resetTokenRepo;
         private readonly IEmailService _emailService;
         private readonly IDateTimeProvider _dateTimeProvider;
-        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IConfiguration _configuration;
         private readonly ILogger<ForgotPasswordHandler> _logger;
 
@@ -25,7 +24,6 @@ namespace DigiTask.Application.Features.Auth.Commands.ForgotPassword
             IPasswordResetTokenRepository resetTokenRepo,
             IEmailService emailService,
             IDateTimeProvider dateTimeProvider,
-            IHttpContextAccessor httpContextAccessor,
             IConfiguration configuration,
             ILogger<ForgotPasswordHandler> logger)
         {
@@ -34,7 +32,6 @@ namespace DigiTask.Application.Features.Auth.Commands.ForgotPassword
             _resetTokenRepo = resetTokenRepo;
             _emailService = emailService;
             _dateTimeProvider = dateTimeProvider;
-            _httpContextAccessor = httpContextAccessor;
             _configuration = configuration;
             _logger = logger;
         }
@@ -92,24 +89,7 @@ namespace DigiTask.Application.Features.Auth.Commands.ForgotPassword
             await _resetTokenRepo.SaveChangesAsync();
 
             // Build password reset link
-            var encodedEmail = Uri.EscapeDataString(email);
-            var encodedToken = Uri.EscapeDataString(token);
-            string resetUrl;
-
-            if (!string.IsNullOrWhiteSpace(request.ClientUri))
-            {
-                var separator = request.ClientUri.Contains('?') ? "&" : "?";
-                resetUrl = $"{request.ClientUri}{separator}token={encodedToken}&email={encodedEmail}";
-            }
-            else
-            {
-                var origin = _httpContextAccessor.HttpContext?.Request.Headers["Origin"].FirstOrDefault();
-                if (string.IsNullOrWhiteSpace(origin))
-                {
-                    origin = _configuration["ClientApp:BaseUrl"] ?? "http://localhost:5173";
-                }
-                resetUrl = $"{origin.TrimEnd('/')}/reset-password?token={encodedToken}&email={encodedEmail}";
-            }
+            var resetUrl = ClientAppUrlHelper.GetPasswordResetUrl(_configuration, token, email);
 
             _logger.LogInformation("Password reset link generated for {Email}: {ResetUrl}", email, resetUrl);
 

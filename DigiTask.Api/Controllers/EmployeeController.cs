@@ -156,7 +156,7 @@ namespace DigiTask.API.Controllers
         [HttpGet("department/{department}")]
         [Permission("View Team")]
         public async Task<ActionResult<ApiResponse<List<EmployeeDropdownDto>>>> GetEmployeesByDepartment(
-    DepartmentType department)
+    int department)
         {
             var result = await _mediator.Send(
                 new GetEmployeesByDepartmentQuery

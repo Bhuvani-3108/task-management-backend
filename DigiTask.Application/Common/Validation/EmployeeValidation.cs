@@ -2,7 +2,6 @@
 using DigiTask.Application.Features.Employees.Commands.CreateEmployee;
 using DigiTask.Application.Features.Employees.Commands.UpdateEmployee;
 using DigiTask.Core.Enum;
-using DigiTask.Core.Mappings;
 using Microsoft.AspNetCore.Http;
 using System.Net.Mail;
 
@@ -19,11 +18,10 @@ namespace DigiTask.Application.Common.Validation
 
             ValidatePassword(request.Password, request.ConfirmPassword);
 
-            ValidateEnums(request.Designation, request.Department);
+            ValidateDesignation(request.Designation);
+            ValidateDepartmentAndGender(request.Department);
 
             ValidateSuperAdmin(request.Role, "created");
-
-            ValidateBusinessRule(request.Department, request.Designation);
         }
 
         public static void Validate(UpdateEmployeeCommand request)
@@ -37,11 +35,10 @@ namespace DigiTask.Application.Common.Validation
 
             ValidatePhone(request.PhoneNumber);
 
-            ValidateEnums(request.Designation, request.Department, request.Gender);
+            ValidateDesignation(request.Designation);
+            ValidateDepartmentAndGender(request.Department, request.Gender);
 
             ValidateSuperAdmin(request.Role, "assigned");
-
-            ValidateBusinessRule(request.Department, request.Designation);
         }
 
         private static void ValidateSuperAdmin(RoleType role, string context)
@@ -58,6 +55,15 @@ namespace DigiTask.Application.Common.Validation
             if (string.IsNullOrWhiteSpace(firstName))
                 throw new ArgumentException("First Name is required.");
 
+        }
+
+        private static void ValidateDesignation(string? designation)
+        {
+            if (string.IsNullOrWhiteSpace(designation))
+                throw new ArgumentException("Designation is required.");
+
+            if (designation.Length > 100)
+                throw new ArgumentException("Designation must be at most 100 characters.");
         }
 
         private static void ValidateEmail(string email)
@@ -112,34 +118,17 @@ namespace DigiTask.Application.Common.Validation
             if (phoneNumber.Length != 10)
                 throw new ArgumentException("Phone Number must be 10 digits.");
         }
-        private static void ValidateEnums(
-            DesignationType designation,
-            DepartmentType department,
+        private static void ValidateDepartmentAndGender(
+            int departmentId,
             GenderType? gender = null)
         {
-            if (!Enum.IsDefined(typeof(DesignationType), designation))
-                throw new ArgumentException("Invalid designation.");
-
-            if ((int)department <= 0)
+            if (departmentId <= 0)
                 throw new ArgumentException("Invalid department.");
 
             if (gender.HasValue &&
                 !Enum.IsDefined(typeof(GenderType), gender.Value))
             {
                 throw new ArgumentException("Invalid gender.");
-            }
-        }
-
-        private static void ValidateBusinessRule(
-            DepartmentType department,
-            DesignationType designation)
-        {
-            if (DepartmentDesignationMapping.Mapping.TryGetValue(department, out var designations))
-            {
-                if (!designations.Contains(designation))
-                {
-                    throw new ArgumentException("Invalid Department and Designation combination.");
-                }
             }
         }
 

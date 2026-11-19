@@ -461,23 +461,6 @@ namespace DigiTask.Application.Common.Helpers
             return $"{h}h {m}m";
         }
 
-        public static string FormatDesignation(DesignationType designation) => designation switch
-        {
-            DesignationType.SeniorSoftwareDeveloper => "Senior Software Developer",
-            DesignationType.JuniorSoftwareDeveloper => "Software Developer",
-            DesignationType.Tester => "QA Tester",
-            DesignationType.UIUXDesigner => "UI/UX Designer",
-            DesignationType.GraphicDesigner => "Graphic Designer",
-            DesignationType.VideoEditor => "Video Editor",
-            DesignationType.SocialMediaManager => "Social Media Manager",
-            DesignationType.Executive => "Executive",
-            DesignationType.BusinessDevelopmentManager => "Business Development Manager",
-            DesignationType.BusinessExecutive => "Business Executive",
-            DesignationType.Telecaller => "Telecaller",
-            DesignationType.Accountant => "Accountant",
-            _ => designation.ToString()
-        };
-
         public static string FormatDepartment(DepartmentType department) => department switch
         {
             DepartmentType.SoftwareDevelopment => "Development",

@@ -14,7 +14,7 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasksWithSubTasks
         public string? Search { get; set; }
         public TaskStatusType? Status { get; set; }
         public PriorityType? Priority { get; set; }
-        public DepartmentType? Department { get; set; }
+        public int? Department { get; set; }
         public DateTime? FromDate { get; set; }
         public DateTime? ToDate { get; set; }
     }

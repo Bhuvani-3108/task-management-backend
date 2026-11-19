@@ -1,5 +1,5 @@
 
-using DigiTask.Application.Common.Helpers;
+﻿using DigiTask.Application.Common.Helpers;
 using DigiTask.Application.Common.Validation;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
@@ -8,6 +8,7 @@ using DigiTask.Core.Enum;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Extensions.Configuration;
 
 namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
 {
@@ -45,6 +46,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
         private readonly IUserDisplayService _userDisplayService;
         private readonly IEmailService _emailService;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IConfiguration _configuration;
 
         public UpdateSubTaskCommandHandler(
             ISubTaskRepository subTaskRepository,
@@ -54,7 +56,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             INotificationService notificationService,
             IUserDisplayService userDisplayService,
             IEmailService emailService,
-            ICurrentUserService currentUserService)
+            ICurrentUserService currentUserService,
+            IConfiguration configuration)
         {
             _subTaskRepository = subTaskRepository;
             _employeeRepository = employeeRepository;
@@ -64,6 +67,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             _userDisplayService = userDisplayService;
             _emailService = emailService;
             _currentUserService = currentUserService;
+            _configuration = configuration;
         }
 
         public async Task<SubTaskDto> Handle(
@@ -286,7 +290,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
 
                 if (!string.IsNullOrEmpty(receiverEmail))
                 {
-                    var taskUrl = $"http://localhost:5173/dashboard?taskId={task.Id}";
+                    var taskUrl = ClientAppUrlHelper.GetTaskUrl(_configuration, task.Id);
 
                     await _emailService.SendStatusUpdatedEmailAsync(
                         receiverEmail,

@@ -25,11 +25,11 @@ namespace DigiTask.Application.Interfaces
 
         Task<(IEnumerable<EmployeeEntity> Items, int TotalCount)> GetAllAsync(
         string? search,
-        DepartmentType? department,
+        int? department,
         bool? isActive,
         int page,
         int pageSize);
-        Task<List<EmployeeEntity>> GetByDepartmentAsync(DepartmentType department);
+        Task<List<EmployeeEntity>> GetByDepartmentAsync(int department);
     }
 
 }

@@ -15,7 +15,7 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasks
         public string? Search { get; set; }
         public TaskStatusType? Status { get; set; }
         public PriorityType? Priority { get; set; }
-        public DepartmentType? Department { get; set; }
+        public int? Department { get; set; }
         public bool AssignedToMe { get; set; }
         public List<int>? AssignedToIds { get; set; }
         public int Page { get; set; } = 1;

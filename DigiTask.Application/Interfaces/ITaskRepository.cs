@@ -15,7 +15,7 @@ namespace DigiTask.Application.Interfaces
                string? search,
                TaskStatusType? status,
                PriorityType? priority,
-               DepartmentType? department,
+               int? department,
                bool assignedToMe,
                int? userId,
                List<int>? assignedToIds,

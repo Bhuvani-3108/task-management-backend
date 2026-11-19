@@ -22,9 +22,9 @@
 
             public string ConfirmPassword { get; set; } = string.Empty;
 
-            public DesignationType Designation { get; set; }
+            public string Designation { get; set; } = string.Empty;
 
-            public DepartmentType Department { get; set; }
+            public int Department { get; set; }
 
             public RoleType Role { get; set; }
 
@@ -76,8 +76,8 @@
                     FirstName = request.FirstName.Trim(),
                     LastName = request.LastName.Trim(),
                     Email = request.Email.Trim().ToLower(),
-                    Designation = request.Designation,
-                    Department = request.Department,
+                    Designation = request.Designation.Trim(),
+                    Department = (DepartmentType)request.Department,
                     Role = request.Role,
                     PasswordHash = _passwordService.Hash(request.Password),
                     IsActive = true,

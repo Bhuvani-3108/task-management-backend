@@ -56,7 +56,7 @@ namespace DigiTask.Infrastructure.Repositories
 
         public async Task<(IEnumerable<EmployeeEntity> Items, int TotalCount)> GetAllAsync(
            string? search,
-           DepartmentType? department,
+           int? department,
            bool? isActive,
            int page,
            int pageSize)
@@ -65,7 +65,7 @@ namespace DigiTask.Infrastructure.Repositories
 
             if (department.HasValue)
             {
-                query = query.Where(x => x.Department == department);
+                query = query.Where(x => (int)x.Department == department.Value);
             }
             if (isActive.HasValue)
             {
@@ -101,10 +101,10 @@ namespace DigiTask.Infrastructure.Repositories
         }
 
         public async Task<List<EmployeeEntity>> GetByDepartmentAsync(
-            DepartmentType department)
+            int department)
         {
             return await _context.Employees
-                .Where(x => x.Department == department && x.IsActive)
+                .Where(x => (int)x.Department == department && x.IsActive)
                 .OrderBy(x => x.FirstName)
                 .ToListAsync();
         }
