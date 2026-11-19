@@ -1,4 +1,5 @@
-﻿using DigiTask.Application.DTOs;
+using DigiTask.Application.Common.Helpers;
+using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
 using MediatR;
 
@@ -94,6 +95,8 @@ namespace DigiTask.Application.Features.SubTasks.Queries.GetSubTaskById
                 CompletedAt = subTask.CompletedAt,
 
                 WorkedHours = subTask.WorkedHours,
+                WorkedTime = TaskMetricsHelper.GetWorkingHours(subTask),
+                WorkingHours = TaskMetricsHelper.GetWorkingHours(subTask),
                 Activities = activities,
 
             };

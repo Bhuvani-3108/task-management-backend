@@ -1,5 +1,5 @@
-﻿
-
+using System;
+using System.Collections.Generic;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
 using DigiTask.Core.Enum;
@@ -10,14 +10,26 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetPerformance
     public class GetEmployeePerformanceQuery
         : IRequest<List<EmployeePerformanceDto>>
     {
-        public int EmployeeId { get; set; }
+        public int CurrentUserId { get; set; }
 
-        public RoleType Role { get; set; }
+        public RoleType CurrentUserRole { get; set; }
 
         public DepartmentType? Department { get; set; }
 
+        public int? TargetEmployeeId { get; set; }
+
         public PerformanceFilterType FilterType { get; set; }
             = PerformanceFilterType.Monthly;
+
+        public int? Month { get; set; }
+
+        public int? Year { get; set; }
+
+        public DateTime? StartDate { get; set; }
+
+        public DateTime? EndDate { get; set; }
+
+        public string? Period { get; set; }
     }
         
     public class GetEmployeePerformanceQueryHandler
@@ -38,26 +50,54 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetPerformance
             GetEmployeePerformanceQuery request,
             CancellationToken cancellationToken)
         {
-            DepartmentType? department = null;
+            DepartmentType? department = request.Department;
+            int? targetEmployeeId = request.TargetEmployeeId;
 
-            if (request.Role == RoleType.SuperAdmin)
+            if (request.CurrentUserRole == RoleType.SuperAdmin)
             {
+                // Admin has full visibility across all departments and employees
                 department = request.Department;
+                targetEmployeeId = request.TargetEmployeeId;
             }
             else
             {
-                var employee = await _employeeRepository
-                    .GetByIdAsync(request.EmployeeId);
+                var currentEmployee = await _employeeRepository
+                    .GetByIdAsync(request.CurrentUserId);
 
-                if (employee == null)
-                    throw new KeyNotFoundException("Employee not found.");
+                if (currentEmployee == null)
+                    throw new KeyNotFoundException("Current employee not found.");
 
-                department = employee.Department;
+                if (request.CurrentUserRole == RoleType.TeamLead)
+                {
+                    // TeamLead sees only their department's employees
+                    department = currentEmployee.Department;
+
+                    if (targetEmployeeId.HasValue)
+                    {
+                        var targetEmp = await _employeeRepository.GetByIdAsync(targetEmployeeId.Value);
+                        if (targetEmp == null || targetEmp.Department != currentEmployee.Department)
+                        {
+                            targetEmployeeId = null;
+                        }
+                    }
+                }
+                else if (request.CurrentUserRole == RoleType.Employee)
+                {
+                    // Regular Employee can ONLY see their own performance record
+                    department = currentEmployee.Department;
+                    targetEmployeeId = currentEmployee.Id;
+                }
             }
 
             return await _taskRepository.GetEmployeePerformanceAsync(
                 department,
-                request.FilterType);
+                targetEmployeeId,
+                request.FilterType,
+                request.Month,
+                request.Year,
+                request.StartDate,
+                request.EndDate,
+                request.Period);
         }
     }
 }

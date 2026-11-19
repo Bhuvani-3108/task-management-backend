@@ -1,4 +1,4 @@
-﻿
+
 using DigiTask.Application.Common.Validation;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
@@ -15,6 +15,7 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
         public int Id { get; set; }
         public string FirstName { get; set; } = string.Empty;
         public string? LastName { get; set; }
+        public string? Email { get; set; }
         public DesignationType Designation { get; set; }
         public DepartmentType Department { get; set; }
         public GenderType? Gender { get; set; }
@@ -33,18 +34,21 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
         : IRequestHandler<UpdateEmployeeCommand, UpdateEmployeeDto>
     {
         private readonly IEmployeeRepository _employeeRepository;
+        private readonly IAdminRepository _adminRepository;
         private readonly IFileService _fileService;
         private readonly IDateTimeProvider _dateTimeProvider;
         private readonly IPasswordService _passwordService;
 
         public UpdateEmployeeCommandHandler(
             IEmployeeRepository employeeRepository,
+            IAdminRepository adminRepository,
             IFileService fileService,
             IDateTimeProvider dateTimeProvider,
             IPasswordService passwordService)
         {
 
             _employeeRepository = employeeRepository;
+            _adminRepository = adminRepository;
             _fileService = fileService;
             _dateTimeProvider = dateTimeProvider;
             _passwordService = passwordService;
@@ -134,6 +138,28 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
 
             employee.FirstName = request.FirstName.Trim();
             employee.LastName = request.LastName?.Trim() ?? string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(request.Email))
+            {
+                var targetEmail = request.Email.Trim().ToLowerInvariant();
+                if (!string.Equals(employee.Email, targetEmail, StringComparison.OrdinalIgnoreCase))
+                {
+                    var existingEmployee = await _employeeRepository.GetByEmailAsync(targetEmail);
+                    if (existingEmployee != null && existingEmployee.Id != employee.Id)
+                    {
+                        throw new InvalidOperationException("Email already exists.");
+                    }
+
+                    var existingAdmin = await _adminRepository.GetByEmailAsync(targetEmail);
+                    if (existingAdmin != null)
+                    {
+                        throw new InvalidOperationException("Email already exists.");
+                    }
+
+                    employee.Email = targetEmail;
+                }
+            }
+
             employee.Designation = request.Designation;
             employee.Department = request.Department;
             employee.Gender = request.Gender;
@@ -146,6 +172,7 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
             {
                 FirstName = employee.FirstName,
                 LastName = employee.LastName,
+                Email = employee.Email,
                 Designation = employee.Designation,
                 Department = employee.Department,
                 Gender = employee.Gender,

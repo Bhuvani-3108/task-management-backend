@@ -1,4 +1,4 @@
-﻿
+
 using DigiTask.Core.Enum;
 using Microsoft.AspNetCore.Http;
 
@@ -57,6 +57,8 @@ namespace DigiTask.Application.DTOs
         public string FirstName { get; set; } = string.Empty;
 
         public string LastName { get; set; } = string.Empty;
+
+        public string Email { get; set; } = string.Empty;
 
         public DesignationType Designation { get; set; }
 

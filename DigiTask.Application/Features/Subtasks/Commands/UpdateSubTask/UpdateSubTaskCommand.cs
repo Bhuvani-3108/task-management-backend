@@ -1,4 +1,5 @@
-﻿
+
+using DigiTask.Application.Common.Helpers;
 using DigiTask.Application.Common.Validation;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
@@ -234,38 +235,18 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             if (request.Status.HasValue &&
                 request.Status.Value != subTask.Status)
             {
-                subTask.Status = request.Status.Value;
-
-                if (request.Status == TaskStatusType.InProgress &&
-                    subTask.StartedAt == null)
+                subTask.Activities.Add(new SubTaskActivityEntity
                 {
-                    subTask.StartedAt = _dateTimeProvider.Now;
-                }
+                    SubTaskId = subTask.Id,
+                    ActivityType = SubTaskActivityType.StatusChanged,
+                    ChangedById = currentUserId,
+                    ChangedByRole = request.UpdatedByRole,
+                    OldValue = oldStatus.ToString(),
+                    NewValue = request.Status.Value.ToString(),
+                    CreatedAt = _dateTimeProvider.Now
+                });
 
-                if (request.Status == TaskStatusType.Completed ||
-                    request.Status == TaskStatusType.Done)
-                {
-                    subTask.CompletedAt = _dateTimeProvider.Now;
-
-                    if (subTask.StartedAt.HasValue)
-                    {
-                        subTask.WorkedHours =
-                            (subTask.CompletedAt.Value -
-                             subTask.StartedAt.Value)
-                            .TotalHours;
-                    }
-                }
-               
-                    subTask.Activities.Add(new SubTaskActivityEntity
-                    {
-                        SubTaskId = subTask.Id,
-                        ActivityType = SubTaskActivityType.StatusChanged,
-                        ChangedById = currentUserId,
-                        ChangedByRole = request.UpdatedByRole,
-                        OldValue = oldStatus.ToString(),
-                        NewValue = request.Status.Value.ToString(),
-                        CreatedAt = _dateTimeProvider.Now
-                    });
+                TaskMetricsHelper.ApplyStatusTransition(subTask, request.Status.Value, _dateTimeProvider.Now);
                     int notifyEmployeeId;
                     RoleType notifyRole;
 
@@ -321,6 +302,10 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
             
             await _subTaskRepository.UpdateAsync(subTask);
 
+            // Keep parent task worked hours synchronized
+            task.WorkedHours = Math.Round(TaskMetricsHelper.CalculateTotalWorkingHours(task, _dateTimeProvider.Now), 2);
+            await _taskRepository.UpdateAsync(task);
+
             var assignedEmployee =
                 await _employeeRepository.GetByIdAsync(subTask.AssignedToId);
 
@@ -340,7 +325,9 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                 CreatedAt = subTask.CreatedAt,
                 StartedAt = subTask.StartedAt,
                 CompletedAt = subTask.CompletedAt,
-                WorkedHours = subTask.WorkedHours
+                WorkedHours = subTask.WorkedHours,
+                WorkedTime = TaskMetricsHelper.GetWorkingHours(subTask, _dateTimeProvider.Now),
+                WorkingHours = TaskMetricsHelper.GetWorkingHours(subTask, _dateTimeProvider.Now)
             };
         }
     }

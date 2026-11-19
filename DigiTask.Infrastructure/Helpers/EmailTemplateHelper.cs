@@ -1,4 +1,4 @@
-﻿namespace DigiTask.Infrastructure.Helpers
+namespace DigiTask.Infrastructure.Helpers
 {
     public static class EmailTemplateHelper
     {
@@ -240,6 +240,104 @@
 
     <b>DigiTask Team</b>
 
+    </p>
+
+    </td>
+    </tr>
+
+    </table>
+
+    </td>
+    </tr>
+    </table>
+
+    </body>
+    </html>";
+        }
+
+        public static string GetPasswordResetLinkTemplate(
+            string userName,
+            string resetLink,
+            int expiryMinutes)
+        {
+            return $@"
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset='UTF-8'>
+    </head>
+
+    <body style='margin:0;padding:0;background:#f5f5f5;font-family:Segoe UI,Arial,sans-serif;'>
+
+    <table width='100%' cellpadding='20' cellspacing='0'>
+    <tr>
+    <td align='center'>
+
+    <table width='600'
+           cellpadding='0'
+           cellspacing='0'
+           style='background:white;
+                  border-radius:12px;
+                  overflow:hidden;
+                  box-shadow:0 4px 12px rgba(0,0,0,.08);'>
+
+    <tr>
+    <td style='background:#0b1537;
+               color:white;
+               padding:24px;
+               font-size:26px;
+               font-weight:bold;
+               text-align:center;
+               letter-spacing:0.5px;'>
+        DigiTask
+    </td>
+    </tr>
+
+    <tr>
+    <td style='padding:36px 32px;'>
+
+    <h2 style='margin-top:0;color:#1e293b;font-size:20px;'>Reset Your Password</h2>
+
+    <p style='font-size:15px;color:#475569;line-height:1.6;'>
+        Hello <b>{userName}</b>,<br><br>
+        We received a request to reset the password for your DigiTask account. Click the button below to choose a new password:
+    </p>
+
+    <table cellpadding='0' cellspacing='0' style='margin:28px 0;'>
+    <tr>
+    <td bgcolor='#0b1537' style='border-radius:6px;'>
+        <a href='{resetLink}'
+           target='_blank'
+           style='display:inline-block;
+                  padding:14px 32px;
+                  color:#ffffff;
+                  font-weight:bold;
+                  text-decoration:none;
+                  font-size:15px;'>
+            Reset Password
+        </a>
+    </td>
+    </tr>
+    </table>
+
+    <p style='font-size:13px;color:#64748b;line-height:1.6;'>
+        This password reset link is valid for <b>{expiryMinutes} minutes</b> and can only be used once.
+    </p>
+
+    <p style='font-size:13px;color:#64748b;line-height:1.6;'>
+        If the button above does not work, copy and paste this URL into your browser:<br>
+        <a href='{resetLink}' style='color:#0b1537;word-break:break-all;'>{resetLink}</a>
+    </p>
+
+    <p style='font-size:13px;color:#64748b;line-height:1.6;'>
+        If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged.
+    </p>
+
+    <hr style='border:none;border-top:1px solid #e2e8f0;margin:28px 0;'>
+
+    <p style='font-size:13px;color:#64748b;margin:0;'>
+        Regards,<br>
+        <b style='color:#0b1537;'>DigiTask Team</b>
     </p>
 
     </td>

@@ -1,4 +1,4 @@
-﻿using DigiTask.Application.Common.Validation;
+using DigiTask.Application.Common.Validation;
 using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
 using DigiTask.Core.Entities;
@@ -209,6 +209,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
                 CreatedAt = createdTask.CreatedAt,
                 StartedAt = createdTask.StartedAt,
                 CompletedAt = createdTask.CompletedAt,
+                WorkedTime = "0 mins",
+                WorkingHours = "0 mins",
                 Attachments = createdTask.Attachments
                     .Select(x => new TaskAttachmentDto
                     {

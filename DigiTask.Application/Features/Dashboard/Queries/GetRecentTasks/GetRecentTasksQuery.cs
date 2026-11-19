@@ -1,4 +1,4 @@
-﻿using DigiTask.Application.DTOs;
+using DigiTask.Application.DTOs;
 using DigiTask.Application.Interfaces;
 using DigiTask.Core.Enum;
 using MediatR;
@@ -34,30 +34,41 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetRecentTasks
         }
 
         public async Task<List<RecentTaskDto>> Handle(
-      GetRecentTasksQuery request,
-      CancellationToken cancellationToken)
+            GetRecentTasksQuery request,
+            CancellationToken cancellationToken)
         {
             DepartmentType? department = null;
-            int? assigneeId = request.AssigneeId;
+            int? assigneeId = null;
 
             if (request.Role == RoleType.SuperAdmin)
             {
+                // Admin sees all tasks across all departments/assignees by default, or filters if query params are provided
                 department = request.Department;
+                assigneeId = request.AssigneeId;
             }
-            else
+            else if (request.Role == RoleType.TeamLead)
             {
-                var employee = await _employeeRepository
-                    .GetByIdAsync(request.EmployeeId);
-
+                // Team Lead sees ONLY tasks belonging to their department
+                var employee = await _employeeRepository.GetByIdAsync(request.EmployeeId);
                 if (employee == null)
                     throw new KeyNotFoundException("Employee not found.");
 
                 department = employee.Department;
+                assigneeId = request.AssigneeId;
+            }
+            else if (request.Role == RoleType.Employee)
+            {
+                // Employee sees ONLY tasks assigned to this employee
+                var employee = await _employeeRepository.GetByIdAsync(request.EmployeeId);
+                if (employee == null)
+                    throw new KeyNotFoundException("Employee not found.");
 
-                if (request.Role == RoleType.Employee)
-                {
-                    assigneeId = request.EmployeeId;
-                }
+                department = null; // Do not filter by department so all assigned tasks are included
+                assigneeId = request.EmployeeId; // Strictly tasks assigned to this employee
+            }
+            else
+            {
+                assigneeId = request.EmployeeId;
             }
 
             var recentTasks = await _taskRepository

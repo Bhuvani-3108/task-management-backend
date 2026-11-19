@@ -1,4 +1,4 @@
-﻿
+
 using DigiTask.Application.DTOs;
 using DigiTask.Core.Entities;
 using DigiTask.Core.Enum;
@@ -18,7 +18,9 @@ namespace DigiTask.Application.Interfaces
                DepartmentType? department,
                bool assignedToMe,
                int? userId,
-               List<int>? assignedToIds);
+               List<int>? assignedToIds,
+               DateTime? fromDate = null,
+               DateTime? toDate = null);
 
         Task<TaskEntity?> GetByIdAsync(int id);
 
@@ -43,7 +45,23 @@ namespace DigiTask.Application.Interfaces
 
         Task<List<EmployeePerformanceDto>> GetEmployeePerformanceAsync(
           DepartmentType? department,
-          PerformanceFilterType filterType);
+          int? targetEmployeeId,
+          PerformanceFilterType filterType,
+          int? month = null,
+          int? year = null,
+          DateTime? startDate = null,
+          DateTime? endDate = null,
+          string? period = null);
+
+        Task<TaskReportDto> GetTaskReportAsync(
+            DepartmentType? department,
+            int? employeeId,
+            string? filterType,
+            int? month,
+            int? year,
+            DateTime? startDate,
+            DateTime? endDate,
+            DateTime now);
 
         Task<TaskEntity?> GetByIdWithAssigneesAsync(int id);
 

@@ -1,13 +1,11 @@
-﻿using DigiTask.Application.Interfaces;
+using DigiTask.Application.Interfaces;
 using DigiTask.Core.Options;
 using DigiTask.Infrastructure.Data;
 using DigiTask.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using DigiTask.Application.Interfaces;
 using DigiTask.Infrastructure.Repositories;
-using DigiTask.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using DigiTask.Infrastructure.Authorization;
 using DigiTask.Infrastructure.Settings;
@@ -26,6 +24,12 @@ namespace DigiTask.Infrastructure
                 .Get<ConnectionStringOptions>()!
                 .DefaultConnection;
 
+            if (!connectionString.Contains("AllowPublicKeyRetrieval", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!connectionString.TrimEnd().EndsWith(";"))
+                    connectionString += ";";
+                connectionString += "AllowPublicKeyRetrieval=True;";
+            }
 
             services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseMySql(
@@ -34,6 +38,8 @@ namespace DigiTask.Infrastructure
 
             services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
+            services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
+
             services.AddScoped<IAdminRepository, AdminRepository>();    
 
             services.AddScoped<IEmployeeRepository, EmployeeRepository>();
@@ -41,6 +47,8 @@ namespace DigiTask.Infrastructure
             //services.AddScoped<IRoleRepository, RoleRepository>();
 
             services.AddScoped<ITaskRepository, TaskRepository>();
+
+            services.AddScoped<IDepartmentRepository, DepartmentRepository>();
 
             //AddScoped<ISettingsRepository, SettingsRepository>();
             services.AddScoped<IRolePermissionRepository,RolePermissionRepository>();
@@ -73,6 +81,8 @@ namespace DigiTask.Infrastructure
                 configuration.GetSection("EmailSettings"));
 
             services.AddScoped<IEmailService, EmailService>();
+
+            services.AddScoped<IReportPdfService, ReportPdfService>();
 
             services.AddHostedService<NotificationCleanupService>();
 

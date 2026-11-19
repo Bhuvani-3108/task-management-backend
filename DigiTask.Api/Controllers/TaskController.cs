@@ -1,4 +1,4 @@
-﻿
+
 using DigiTask.Application.Common.Authorization;
 using DigiTask.Application.Common.Models;
 using DigiTask.Application.Common.Responses;
@@ -142,10 +142,10 @@ namespace DigiTask.API.Controllers
         [HttpGet("with-subtasks")]
         [Permission("View Task")]
 
-        public async Task<ActionResult<ApiResponse<PagedResult<TaskWithSubTasksDto>>>> GetTasksWithSubTasks()
+        public async Task<ActionResult<ApiResponse<PagedResult<TaskWithSubTasksDto>>>> GetTasksWithSubTasks(
+            [FromQuery] GetTasksWithSubTasksQuery? query = null)
         {
-            var result = await _mediator.Send(
-                new GetTasksWithSubTasksQuery());
+            var result = await _mediator.Send(query ?? new GetTasksWithSubTasksQuery());
 
             return Ok(result);
         }
