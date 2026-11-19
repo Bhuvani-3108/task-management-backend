@@ -32,7 +32,7 @@ namespace DigiTask.Infrastructure.Repositories
               string? search,
               TaskStatusType? status,
               PriorityType? priority,
-              DepartmentType? department,
+              int? department,
               bool assignedToMe,
               int? userId,
               List<int>? assignedToIds,
@@ -68,7 +68,7 @@ namespace DigiTask.Infrastructure.Repositories
 
             if (department.HasValue)
             {
-                query = query.Where(x => x.Department == department);
+                query = query.Where(x => (int)x.Department == department.Value);
             }
 
             if (status.HasValue)
@@ -683,7 +683,7 @@ namespace DigiTask.Infrastructure.Repositories
                     _ => emp.Department.ToString()
                 };
 
-                string designationName = TaskMetricsHelper.FormatDesignation(emp.Designation);
+                string designationName = emp.Designation;
 
                 result.Add(new EmployeePerformanceDto
                 {
@@ -1132,7 +1132,6 @@ namespace DigiTask.Infrastructure.Repositories
                     Department = emp.Department,
                     DepartmentName = TaskMetricsHelper.FormatDepartment(emp.Department),
                     Designation = emp.Designation,
-                    DesignationName = TaskMetricsHelper.FormatDesignation(emp.Designation),
                     Role = emp.Role,
                     RoleName = emp.Role.ToString(),
                     ProfileImageUrl = emp.ProfileImageUrl,

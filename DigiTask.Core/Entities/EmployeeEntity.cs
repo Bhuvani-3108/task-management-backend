@@ -13,7 +13,7 @@ namespace DigiTask.Core.Entities
 
         public string Email { get; set; } = string.Empty;
 
-        public DesignationType Designation { get; set; }
+        public string Designation { get; set; } = string.Empty;
 
         public DepartmentType Department { get; set; }
 

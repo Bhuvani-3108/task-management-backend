@@ -138,4 +138,4 @@ For IIS hosting, install the .NET 8 ASP.NET Core Hosting Bundle on the server an
 
 ## CORS
 
-The API currently permits the local development origins in `DigiTask.Api/Program.cs`. If the production frontend is hosted on another origin, add that exact origin to the CORS policy before deployment. For same-origin frontend/API hosting, IIS routing can avoid a cross-origin browser request.
+The API permits the local development origins and `https://tms.digiadss.com` / `https://www.tms.digiadss.com` in `DigiTask.Api/Program.cs`. `ClientApp:BaseUrl` in `DigiTask.Api/appsettings.json` controls task and password-reset links sent by email; its default is the production frontend URL. Override it with `ClientApp__BaseUrl` only when using a different frontend host.

@@ -7,6 +7,7 @@ using DigiTask.Core.Entities;
 using DigiTask.Core.Enum;
 using MediatR;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using System.Text.Json.Serialization;
 
 namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
@@ -18,7 +19,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
 
         public string? TaskName { get; set; }
 
-        public DepartmentType? Department { get; set; }
+        public int? Department { get; set; }
 
         public List<int>? AssignedToIds { get; set; }
 
@@ -49,6 +50,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
         private readonly IUserDisplayService _userDisplayService;
         private readonly IEmailService _emailService;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IConfiguration _configuration;
 
         public UpdateTaskCommandHandler(
             ITaskRepository taskRepository,
@@ -58,7 +60,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
             IUserDisplayService userDisplayService,
             IFileService fileService,
             ICurrentUserService currentUserService,
-            IEmailService emailService)
+            IEmailService emailService,
+            IConfiguration configuration)
         {
             _taskRepository = taskRepository;
             _employeeRepository = employeeRepository;
@@ -68,6 +71,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
             _userDisplayService = userDisplayService;
             _emailService = emailService;
             _currentUserService = currentUserService;
+            _configuration = configuration;
 
         }
         public async Task<TaskDto> Handle(
@@ -146,7 +150,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
 
 
             if (request.Department.HasValue &&
-                task.Department != request.Department.Value)
+                (int)task.Department != request.Department.Value)
             {
                 task.Activities.Add(new TaskActivityEntity
                 {
@@ -158,12 +162,13 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                     CreatedAt = _dateTimeProvider.Now
                 });
 
-                task.Department = request.Department.Value;
+                task.Department = (DepartmentType)request.Department.Value;
             }
 
 
             if (request.AssignedToIds != null && request.AssignedToIds.Any())
             {
+                var requestedEmployees = new Dictionary<int, EmployeeEntity>();
                 var oldAssignees = task.TaskAssignees
                 .Select(x => x.EmployeeId)
                 .ToList();
@@ -186,10 +191,12 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                     if (!employee.IsActive)
                         throw new ArgumentException("Cannot assign task to an inactive employee.");
 
-                    var departmentToCheck = request.Department ?? task.Department;
+                    var departmentToCheck = request.Department ?? (int)task.Department;
 
-                    if (employee.Department != departmentToCheck)
+                    if ((int)employee.Department != departmentToCheck)
                         throw new ArgumentException("Selected employee does not belong to the selected department.");
+
+                    requestedEmployees[employeeId] = employee;
                 }
 
                 foreach (var employeeId in removedAssignees)
@@ -212,7 +219,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                     task.TaskAssignees.Add(new TaskAssignee
                     {
                         TaskId = task.Id,
-                        EmployeeId = employeeId
+                        EmployeeId = employeeId,
+                        Employee = requestedEmployees[employeeId]
                     });
 
                     if (addedAssignees.Contains(employeeId))
@@ -227,18 +235,14 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                         });
 
 
-                        var employee = await _employeeRepository.GetByIdAsync(employeeId);
-
-                        if (employee != null)
-                        {
-                            await _notificationService.SendNotificationAsync(
-                                employee.Id,
-                                employee.Role,
-                                "New Task Assigned",
-                                $"New task '{task.TaskName}' assigned by {updatedByName}.",
-                                NotificationType.TaskAssigned,
-                                task.Id);
-                        }
+                        var employee = requestedEmployees[employeeId];
+                        await _notificationService.SendNotificationAsync(
+                            employee.Id,
+                            employee.Role,
+                            "New Task Assigned",
+                            $"New task '{task.TaskName}' assigned by {updatedByName}.",
+                            NotificationType.TaskAssigned,
+                            task.Id);
                     }
                 }
             }
@@ -262,6 +266,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
 
                     TaskMetricsHelper.ApplyStatusTransition(task, request.Status.Value, _dateTimeProvider.Now);
 
+                    var statusEmailTasks = new List<Task>();
                     foreach (var assignee in task.TaskAssignees)
                     {
                         bool isSameUser =
@@ -271,7 +276,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
 
                         if (!isSameUser)
                         {
-                            var employee = await _employeeRepository.GetByIdAsync(assignee.EmployeeId);
+                            var employee = assignee.Employee;
 
                             if (employee != null)
                             {
@@ -304,16 +309,16 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
 
                         if (!string.IsNullOrEmpty(email))
                         {
-                            var taskUrl = $"http://localhost:5173/dashboard?taskId={task.Id}";
+                            var taskUrl = ClientAppUrlHelper.GetTaskUrl(_configuration, task.Id);
 
-                            await _emailService.SendStatusUpdatedEmailAsync(
+                            statusEmailTasks.Add(_emailService.SendStatusUpdatedEmailAsync(
                                 email,
                                 updatedByName,
                                 task.TaskName,
                                 oldStatus.ToString(),
                                 request.Status.Value.ToString(),
                                 taskUrl,
-                                "updated the task status.");
+                                "updated the task status."));
                         }
                     }
 
@@ -321,23 +326,25 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                     {
                         if (assignee.EmployeeId != request.UpdatedById)
                         {
-                            var employee = await _employeeRepository.GetByIdAsync(assignee.EmployeeId);
+                            var employee = assignee.Employee;
 
                             if (employee != null)
                             {
-                                var taskUrl = $"http://localhost:5173/dashboard?taskId={task.Id}";
+                                var taskUrl = ClientAppUrlHelper.GetTaskUrl(_configuration, task.Id);
 
-                                await _emailService.SendStatusUpdatedEmailAsync(
+                                statusEmailTasks.Add(_emailService.SendStatusUpdatedEmailAsync(
                                     employee.Email,
                                     updatedByName,
                                     task.TaskName,
                                     oldStatus.ToString(),
                                     request.Status.Value.ToString(),
                                     taskUrl,
-                                    "updated the task status.");
+                                    "updated the task status."));
                             }
                         }
                     }
+
+                    await Task.WhenAll(statusEmailTasks);
                 }
 
             }

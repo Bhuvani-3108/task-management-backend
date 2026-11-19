@@ -9,7 +9,7 @@ namespace DigiTask.Application.Features.Employees.Queries.GetAllEmployees
     public class GetAllEmployeesQuery : IRequest<PagedResult<EmployeeDto>>
     {
         public string? Search { get; set; }
-        public DepartmentType? Department { get; set; }
+        public int? Department { get; set; }
         public int Page { get; set; } = 1;
 
         public bool? IsActive { get; set; }

@@ -14,7 +14,7 @@ namespace DigiTask.Application.DTOs
 
         public string Email { get; set; } = string.Empty;
 
-        public DesignationType Designation { get; set; }
+        public string Designation { get; set; } = string.Empty;
 
         public DepartmentType Department { get; set; }
 
@@ -41,7 +41,7 @@ namespace DigiTask.Application.DTOs
 
         public string ConfirmPassword { get; set; } = string.Empty;
 
-        public DesignationType Designation { get; set; }
+        public string Designation { get; set; } = string.Empty;
 
         public DepartmentType Department { get; set; }
         public DateTime CreatedAt { get; set; }
@@ -60,9 +60,11 @@ namespace DigiTask.Application.DTOs
 
         public string Email { get; set; } = string.Empty;
 
-        public DesignationType Designation { get; set; }
+        public string Designation { get; set; } = string.Empty;
 
         public DepartmentType Department { get; set; }
+
+        public bool IsActive { get; set; }
 
         public GenderType? Gender { get; set; }
 
