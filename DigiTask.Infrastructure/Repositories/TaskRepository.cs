@@ -789,6 +789,14 @@ namespace DigiTask.Infrastructure.Repositories
                         filterLabel = "Last 30 Days";
                         break;
 
+                    case "last-6-months":
+                    case "6-months":
+                        var currentMonthStart = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                        fromDate = currentMonthStart.AddMonths(-5);
+                        toDate = currentMonthStart.AddMonths(1);
+                        filterLabel = "Last 6 Months";
+                        break;
+
                     case "last-3-months":
                     case "3-months":
                         fromDate = today.AddMonths(-3);
@@ -828,8 +836,6 @@ namespace DigiTask.Infrastructure.Repositories
                         filterLabel = "All Time";
                         break;
 
-                    case "last-6-months":
-                    case "6-months":
                     default:
                         fromDate = today.AddMonths(-6);
                         toDate = today.AddDays(1);
@@ -859,12 +865,26 @@ namespace DigiTask.Infrastructure.Repositories
                 tasksQuery = tasksQuery.Where(x => x.CreatedAt >= fromDate && x.CreatedAt < toDate);
             }
 
-            if (department.HasValue)
+            if (department.HasValue && (!employeeId.HasValue || employeeId.Value <= 0))
                 tasksQuery = tasksQuery.Where(x => x.Department == department.Value);
 
             var tasks = await tasksQuery
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
+
+            bool IsCompletedOnTime(TaskEntity task) =>
+                TaskMetricsHelper.IsTaskCompleted(task.Status) &&
+                (task.Deadline == default || (task.CompletedAt ?? task.CreatedAt) <= task.Deadline);
+
+            bool IsCompletedOverdue(TaskEntity task) =>
+                TaskMetricsHelper.IsTaskCompleted(task.Status) &&
+                task.Deadline != default &&
+                (task.CompletedAt ?? task.CreatedAt) > task.Deadline;
+
+            bool IsOpenOverdue(TaskEntity task) =>
+                !TaskMetricsHelper.IsTaskCompleted(task.Status) &&
+                task.Deadline != default &&
+                task.Deadline < today;
 
             // Determine whether this is daily, weekly, or monthly
             double totalReportDays = Math.Max(1.0, (toDate - fromDate).TotalDays);
@@ -906,9 +926,9 @@ namespace DigiTask.Infrastructure.Repositories
                 foreach (var t in empTasks)
                 {
                     bool isCompleted = TaskMetricsHelper.IsTaskCompleted(t.Status);
-                    bool isOnTime = isCompleted && TaskMetricsHelper.IsTaskCompletedOnTime(t);
-                    bool isOverdue = isCompleted && TaskMetricsHelper.IsTaskCompletedOverdue(t);
-                    bool isPendingOverdue = !isCompleted && TaskMetricsHelper.IsTaskPendingOverdue(t, now);
+                    bool isOnTime = IsCompletedOnTime(t);
+                    bool isOverdue = IsCompletedOverdue(t);
+                    bool isPendingOverdue = IsOpenOverdue(t);
                     bool isInProgress = (t.Status == TaskStatusType.InProgress);
                     bool isPending = !isCompleted && !isInProgress && !isPendingOverdue;
 
@@ -942,7 +962,7 @@ namespace DigiTask.Infrastructure.Repositories
 
                 int completedTotal = completedOnTimeCount + completedOverdueCount;
                 int doneOnTime = completedOnTimeCount;
-                int overdueTotal = completedOverdueCount + pendingOverdueCount;
+                int overdueTotal = pendingOverdueCount;
 
                 // Rates & Points matching Frontend EmployeeDetailPanel.jsx (0 score when assigned == 0)
                 double compRateNum = empTasks.Count > 0 ? ((double)completedTotal / empTasks.Count) * 100.0 : 0.0;
@@ -984,8 +1004,20 @@ namespace DigiTask.Infrastructure.Repositories
                 double estimatedHours = Math.Round(Math.Max(totalEmpHours > 0 ? totalEmpHours * 1.12 : 160, empTasks.Count * 3.33), 1);
                 double timeUsedVsEstimate = estimatedHours > 0 ? Math.Round((totalEmpHours / estimatedHours) * 100.0, 1) : 0;
 
-                // Build trends: days for day granularity, 4 weeks for week granularity, or months for month granularity
+                // Trend buckets follow the same created-task cohorts as the performance dashboard.
                 var weeklyTrends = new List<WeeklyDeliveryTrendDto>();
+                (int Assigned, int Completed, int Overdue, double Hours) GetSliceStats(DateTime sliceStart, DateTime sliceEnd)
+                {
+                    var sliceTasks = empTasks
+                        .Where(t => t.CreatedAt >= sliceStart && t.CreatedAt < sliceEnd)
+                        .ToList();
+
+                    return (
+                        sliceTasks.Count,
+                        sliceTasks.Count(t => TaskMetricsHelper.IsTaskCompleted(t.Status)),
+                        sliceTasks.Count(IsOpenOverdue),
+                        sliceTasks.Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now)));
+                }
 
                 if (granularity == "day")
                 {
@@ -997,30 +1029,21 @@ namespace DigiTask.Infrastructure.Repositories
                         var dStart = fromDate.Date.AddDays(d);
                         var dEnd = dStart.AddDays(1);
 
-                        var dAssigned = empTasks.Count(t => t.CreatedAt >= dStart && t.CreatedAt < dEnd);
-                        var dCompleted = empTasks.Count(t => t.CompletedAt.HasValue && t.CompletedAt.Value >= dStart && t.CompletedAt.Value < dEnd);
-                        var dOverdue = empTasks.Count(t => 
-                            (t.CompletedAt.HasValue && t.CompletedAt.Value >= dStart && t.CompletedAt.Value < dEnd && TaskMetricsHelper.IsTaskCompletedOverdue(t)) ||
-                            (!t.CompletedAt.HasValue && t.CreatedAt >= dStart && t.CreatedAt < dEnd && TaskMetricsHelper.IsTaskPendingOverdue(t, now)));
+                        var dayStats = GetSliceStats(dStart, dEnd);
 
-                        var dHours = empTasks
-                            .Where(t => (t.CompletedAt.HasValue && t.CompletedAt.Value >= dStart && t.CompletedAt.Value < dEnd) ||
-                                        (t.CreatedAt >= dStart && t.CreatedAt < dEnd))
-                            .Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now));
-
-                        int dScore = dAssigned > 0
-                            ? Math.Clamp((int)Math.Round(((double)dCompleted / dAssigned) * 70.0 + (100.0 - ((double)dOverdue / dAssigned) * 100.0) * 0.3), 0, 100)
+                        int dScore = dayStats.Assigned > 0
+                            ? Math.Clamp((int)Math.Round(((double)dayStats.Completed / dayStats.Assigned) * 70.0 + (100.0 - ((double)dayStats.Overdue / dayStats.Assigned) * 100.0) * 0.3), 0, 100)
                             : 0;
 
                         weeklyTrends.Add(new WeeklyDeliveryTrendDto
                         {
                             WeekLabel = dStart.ToString("ddd, dd MMM", CultureInfo.InvariantCulture),
-                            AssignedCount = dAssigned,
-                            CompletedCount = dCompleted,
-                            OverdueCount = dOverdue,
+                            AssignedCount = dayStats.Assigned,
+                            CompletedCount = dayStats.Completed,
+                            OverdueCount = dayStats.Overdue,
                             Score = dScore,
-                            TrackedHours = Math.Round(dHours, 2),
-                            FormattedTrackedTime = TaskMetricsHelper.FormatWorkingTime(dHours)
+                            TrackedHours = Math.Round(dayStats.Hours, 2),
+                            FormattedTrackedTime = TaskMetricsHelper.FormatWorkingTime(dayStats.Hours)
                         });
                     }
                 }
@@ -1034,30 +1057,21 @@ namespace DigiTask.Infrastructure.Repositories
                         var wStart = fromDate.AddDays((w - 1) * weekSliceDays);
                         var wEnd = (w == 4) ? toDate : fromDate.AddDays(w * weekSliceDays);
 
-                        var wAssigned = empTasks.Count(t => t.CreatedAt >= wStart && t.CreatedAt < wEnd);
-                        var wCompleted = empTasks.Count(t => t.CompletedAt.HasValue && t.CompletedAt.Value >= wStart && t.CompletedAt.Value < wEnd);
-                        var wOverdue = empTasks.Count(t => 
-                            (t.CompletedAt.HasValue && t.CompletedAt.Value >= wStart && t.CompletedAt.Value < wEnd && TaskMetricsHelper.IsTaskCompletedOverdue(t)) ||
-                            (!t.CompletedAt.HasValue && t.CreatedAt >= wStart && t.CreatedAt < wEnd && TaskMetricsHelper.IsTaskPendingOverdue(t, now)));
+                        var weekStats = GetSliceStats(wStart, wEnd);
 
-                        var wHours = empTasks
-                            .Where(t => (t.CompletedAt.HasValue && t.CompletedAt.Value >= wStart && t.CompletedAt.Value < wEnd) ||
-                                        (t.CreatedAt >= wStart && t.CreatedAt < wEnd))
-                            .Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now));
-
-                        int wScore = wAssigned > 0
-                            ? Math.Clamp((int)Math.Round(((double)wCompleted / wAssigned) * 70.0 + (100.0 - ((double)wOverdue / wAssigned) * 100.0) * 0.3), 0, 100)
+                        int wScore = weekStats.Assigned > 0
+                            ? Math.Clamp((int)Math.Round(((double)weekStats.Completed / weekStats.Assigned) * 70.0 + (100.0 - ((double)weekStats.Overdue / weekStats.Assigned) * 100.0) * 0.3), 0, 100)
                             : 0;
 
                         weeklyTrends.Add(new WeeklyDeliveryTrendDto
                         {
                             WeekLabel = $"Week {w}",
-                            AssignedCount = wAssigned,
-                            CompletedCount = wCompleted,
-                            OverdueCount = wOverdue,
+                            AssignedCount = weekStats.Assigned,
+                            CompletedCount = weekStats.Completed,
+                            OverdueCount = weekStats.Overdue,
                             Score = wScore,
-                            TrackedHours = Math.Round(wHours, 2),
-                            FormattedTrackedTime = TaskMetricsHelper.FormatWorkingTime(wHours)
+                            TrackedHours = Math.Round(weekStats.Hours, 2),
+                            FormattedTrackedTime = TaskMetricsHelper.FormatWorkingTime(weekStats.Hours)
                         });
                     }
                 }
@@ -1082,33 +1096,32 @@ namespace DigiTask.Infrastructure.Repositories
                         var mStart = new DateTime(mDate.Year, mDate.Month, 1, 0, 0, 0, DateTimeKind.Utc);
                         var mEnd = mStart.AddMonths(1);
 
-                        var mAssigned = empTasks.Count(t => t.CreatedAt >= mStart && t.CreatedAt < mEnd);
-                        var mCompleted = empTasks.Count(t => t.CompletedAt.HasValue && t.CompletedAt.Value >= mStart && t.CompletedAt.Value < mEnd);
-                        var mOverdue = empTasks.Count(t => 
-                            (t.CompletedAt.HasValue && t.CompletedAt.Value >= mStart && t.CompletedAt.Value < mEnd && TaskMetricsHelper.IsTaskCompletedOverdue(t)) ||
-                            (!t.CompletedAt.HasValue && t.CreatedAt >= mStart && t.CreatedAt < mEnd && TaskMetricsHelper.IsTaskPendingOverdue(t, now)));
+                        var monthStats = GetSliceStats(mStart, mEnd);
 
-                        var mHours = empTasks
-                            .Where(t => (t.CompletedAt.HasValue && t.CompletedAt.Value >= mStart && t.CompletedAt.Value < mEnd) ||
-                                        (t.CreatedAt >= mStart && t.CreatedAt < mEnd))
-                            .Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now));
-
-                        int mScore = mAssigned > 0
-                            ? Math.Clamp((int)Math.Round(((double)mCompleted / mAssigned) * 70.0 + (100.0 - ((double)mOverdue / mAssigned) * 100.0) * 0.3), 0, 100)
+                        int mScore = monthStats.Assigned > 0
+                            ? Math.Clamp((int)Math.Round(((double)monthStats.Completed / monthStats.Assigned) * 70.0 + (100.0 - ((double)monthStats.Overdue / monthStats.Assigned) * 100.0) * 0.3), 0, 100)
                             : 0;
 
                         weeklyTrends.Add(new WeeklyDeliveryTrendDto
                         {
                             WeekLabel = mDate.ToString("MMM", CultureInfo.InvariantCulture),
-                            AssignedCount = mAssigned,
-                            CompletedCount = mCompleted,
-                            OverdueCount = mOverdue,
+                            AssignedCount = monthStats.Assigned,
+                            CompletedCount = monthStats.Completed,
+                            OverdueCount = monthStats.Overdue,
                             Score = mScore,
-                            TrackedHours = Math.Round(mHours, 2),
-                            FormattedTrackedTime = TaskMetricsHelper.FormatWorkingTime(mHours)
+                            TrackedHours = Math.Round(monthStats.Hours, 2),
+                            FormattedTrackedTime = TaskMetricsHelper.FormatWorkingTime(monthStats.Hours)
                         });
                     }
                 }
+
+                int previousScore = weeklyTrends.Count > 1 && empTasks.Count > 0
+                    ? weeklyTrends[^2].Score
+                    : calcScore;
+                int scoreDelta = empTasks.Count > 0 ? calcScore - previousScore : 0;
+                string scoreDeltaLabel = scoreDelta >= 0
+                    ? $"+{scoreDelta}.0 vs previous"
+                    : $"{scoreDelta}.0 vs previous";
 
                 employeeReports.Add(new EmployeeReportItemDto
                 {
@@ -1133,8 +1146,8 @@ namespace DigiTask.Infrastructure.Repositories
                     DoneOnTimeCount = doneOnTime,
                     OverdueCount = overdueTotal,
                     CalculatedScore = calcScore,
-                    ScoreDelta = "+0.0 vs previous",
-                    DeltaType = "up",
+                    ScoreDelta = scoreDeltaLabel,
+                    DeltaType = scoreDelta >= 0 ? "up" : "down",
                     LowOverdueRate = lowOverdueRate,
                     CompletionPoints = compPts,
                     OnTimePoints = onTimePts,
@@ -1165,11 +1178,11 @@ namespace DigiTask.Infrastructure.Repositories
             // Overall Summary
             int totalTasks = tasks.Count;
             int totalCompleted = tasks.Count(t => TaskMetricsHelper.IsTaskCompleted(t.Status));
-            int totalOnTime = tasks.Count(t => TaskMetricsHelper.IsTaskCompleted(t.Status) && TaskMetricsHelper.IsTaskCompletedOnTime(t));
-            int totalOverdue = tasks.Count(t => TaskMetricsHelper.IsTaskCompleted(t.Status) && TaskMetricsHelper.IsTaskCompletedOverdue(t));
+            int totalOnTime = tasks.Count(IsCompletedOnTime);
+            int totalOverdue = tasks.Count(IsCompletedOverdue);
             int totalInProgress = tasks.Count(t => t.Status == TaskStatusType.InProgress);
-            int totalPendingOverdue = tasks.Count(t => !TaskMetricsHelper.IsTaskCompleted(t.Status) && TaskMetricsHelper.IsTaskPendingOverdue(t, now));
-            int totalPending = tasks.Count(t => !TaskMetricsHelper.IsTaskCompleted(t.Status) && t.Status != TaskStatusType.InProgress && !TaskMetricsHelper.IsTaskPendingOverdue(t, now));
+            int totalPendingOverdue = tasks.Count(IsOpenOverdue);
+            int totalPending = tasks.Count(t => !TaskMetricsHelper.IsTaskCompleted(t.Status) && t.Status != TaskStatusType.InProgress && !IsOpenOverdue(t));
 
             double overallHours = tasks.Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now));
             double overallAvgHours = totalTasks > 0 ? Math.Round(overallHours / totalTasks, 1) : 0;
@@ -1211,8 +1224,8 @@ namespace DigiTask.Infrastructure.Repositories
                     Month = g.Key.Month,
                     Year = g.Key.Year,
                     TotalTasks = g.Count(),
-                    CompletedOnTime = g.Count(t => TaskMetricsHelper.IsTaskCompleted(t.Status) && TaskMetricsHelper.IsTaskCompletedOnTime(t)),
-                    CompletedOverdue = g.Count(t => TaskMetricsHelper.IsTaskCompleted(t.Status) && TaskMetricsHelper.IsTaskCompletedOverdue(t)),
+                    CompletedOnTime = g.Count(IsCompletedOnTime),
+                    CompletedOverdue = g.Count(IsCompletedOverdue),
                     InProgress = g.Count(t => t.Status == TaskStatusType.InProgress),
                     TotalWorkedHours = Math.Round(g.Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now)), 1)
                 })

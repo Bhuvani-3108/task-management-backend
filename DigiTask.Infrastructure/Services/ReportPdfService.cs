@@ -100,7 +100,7 @@ namespace DigiTask.Infrastructure.Services
 
             if (employees.Count == 0)
             {
-                employees.Add(CreateFallbackEmployee());
+                throw new InvalidOperationException("No employee performance data is available for this report.");
             }
 
             var document = Document.Create(container =>
@@ -113,48 +113,6 @@ namespace DigiTask.Infrastructure.Services
             });
 
             return document.GeneratePdf();
-        }
-
-        private static EmployeeReportItemDto CreateFallbackEmployee()
-        {
-            return new EmployeeReportItemDto
-            {
-                EmployeeId = 1,
-                EmployeeCode = "EMP001",
-                EmployeeName = "Reshmar r",
-                Email = "reshma@gmail.com",
-                DepartmentName = "Software Development",
-                DesignationName = "Software Developer",
-                TotalAssigned = 0,
-                CompletedCount = 0,
-                CompletedOnTimeCount = 0,
-                CompletedOverdueCount = 0,
-                DoneOnTimeCount = 0,
-                OverdueCount = 0,
-                CalculatedScore = 50,
-                ScoreDelta = "+0.0 vs previous",
-                Rating = "Needs Improvement",
-                CompletionRate = 0.0,
-                OnTimeRate = 100.0,
-                LowOverdueRate = 100.0,
-                CompletionPoints = 0.0,
-                OnTimePoints = 30.0,
-                LowOverduePoints = 20.0,
-                WeeklyTrends = GetDefaultTrends()
-            };
-        }
-
-        private static List<WeeklyDeliveryTrendDto> GetDefaultTrends()
-        {
-            return new List<WeeklyDeliveryTrendDto>
-            {
-                new() { WeekLabel = "Jun", AssignedCount = 0, CompletedCount = 0, OverdueCount = 0, Score = 0, TrackedHours = 0 },
-                new() { WeekLabel = "Jul", AssignedCount = 0, CompletedCount = 0, OverdueCount = 0, Score = 0, TrackedHours = 0 },
-                new() { WeekLabel = "Aug", AssignedCount = 0, CompletedCount = 0, OverdueCount = 0, Score = 0, TrackedHours = 0 },
-                new() { WeekLabel = "Sep", AssignedCount = 0, CompletedCount = 0, OverdueCount = 0, Score = 0, TrackedHours = 0 },
-                new() { WeekLabel = "Oct", AssignedCount = 0, CompletedCount = 0, OverdueCount = 0, Score = 0, TrackedHours = 0 },
-                new() { WeekLabel = "Nov", AssignedCount = 0, CompletedCount = 0, OverdueCount = 0, Score = 0, TrackedHours = 0 },
-            };
         }
 
         private void ComposeEmployeeReport(IDocumentContainer container, ReportPeriodSummaryDto summary, EmployeeReportItemDto emp, int pageNum)
@@ -217,8 +175,8 @@ namespace DigiTask.Infrastructure.Services
             // Calculate metrics
             int assigned = emp.TotalAssigned;
             int completed = emp.CompletedCount;
-            int overdue = emp.OverdueCount > 0 ? emp.OverdueCount : (emp.CompletedOverdueCount + emp.PendingOverdueCount);
-            int doneOnTime = emp.DoneOnTimeCount > 0 ? emp.DoneOnTimeCount : Math.Max(0, completed - Math.Min(completed, (int)Math.Round(overdue * 0.5)));
+            int overdue = emp.OverdueCount;
+            int doneOnTime = emp.DoneOnTimeCount;
 
             double compRate = assigned > 0 ? Math.Round(((double)completed / assigned) * 100.0, 1) : 0.0;
             double compPts = Math.Round(compRate * 0.5, 1);
@@ -230,9 +188,7 @@ namespace DigiTask.Infrastructure.Services
             double lowOverdueRate = assigned > 0 ? Math.Max(0.0, Math.Round(100.0 - overdueRatio, 1)) : 0.0;
             double lowOverduePts = Math.Round(lowOverdueRate * 0.2, 1);
 
-            int totalScore = (assigned > 0 && emp.CalculatedScore > 0)
-                ? (int)Math.Round(emp.CalculatedScore)
-                : (assigned > 0 ? Math.Clamp((int)Math.Round(compPts + onTimePts + lowOverduePts), 0, 100) : 0);
+            int totalScore = (int)Math.Round(emp.CalculatedScore);
 
             // Tier evaluation
             string tierLabel;
@@ -362,9 +318,12 @@ namespace DigiTask.Infrastructure.Services
                             .CornerRadius(999).PaddingVertical(3).PaddingHorizontal(10)
                             .Text(tierLabel).FontSize(7.5f).Bold().FontColor(Color.FromHex(tierColorHex));
 
-                        badgeCol.Item().PaddingTop(4).Background(Color.FromHex("#064E3B")).Border(0.8f).BorderColor(Color.FromHex("#059669"))
-                            .CornerRadius(999).PaddingVertical(2).PaddingHorizontal(8)
-                            .Text(emp.ScoreDelta ?? "+0.0 vs previous").FontSize(7f).Bold().FontColor(Color.FromHex("#34D399"));
+                        if (!string.IsNullOrWhiteSpace(emp.ScoreDelta))
+                        {
+                            badgeCol.Item().PaddingTop(4).Background(Color.FromHex("#064E3B")).Border(0.8f).BorderColor(Color.FromHex("#059669"))
+                                .CornerRadius(999).PaddingVertical(2).PaddingHorizontal(8)
+                                .Text(emp.ScoreDelta).FontSize(7f).Bold().FontColor(Color.FromHex("#34D399"));
+                        }
                     });
                 });
             });
@@ -410,10 +369,6 @@ namespace DigiTask.Infrastructure.Services
         private void ComposeMonthlyTableSection(ColumnDescriptor parentCol, EmployeeReportItemDto emp)
         {
             var trends = emp.WeeklyTrends ?? new List<WeeklyDeliveryTrendDto>();
-            if (trends.Count == 0)
-            {
-                trends = GetDefaultTrends();
-            }
 
             string breakdownTitle = "Monthly Performance Breakdown";
             string breakdownSubtitle = $"Detailed month-by-month delivery, completion rates and tracked working time for {emp.EmployeeName}";
@@ -655,7 +610,7 @@ namespace DigiTask.Infrastructure.Services
 
             if (employees.Count == 0)
             {
-                employees.Add(CreateFallbackEmployee());
+                throw new InvalidOperationException("No employee performance data is available for this report.");
             }
 
             var sb = new StringBuilder();
@@ -756,8 +711,8 @@ namespace DigiTask.Infrastructure.Services
             {
                 int assigned = emp.TotalAssigned;
                 int completed = emp.CompletedCount;
-                int overdue = emp.OverdueCount > 0 ? emp.OverdueCount : (emp.CompletedOverdueCount + emp.PendingOverdueCount);
-                int doneOnTime = emp.DoneOnTimeCount > 0 ? emp.DoneOnTimeCount : Math.Max(0, completed - Math.Min(completed, (int)Math.Round(overdue * 0.5)));
+                int overdue = emp.OverdueCount;
+                int doneOnTime = emp.DoneOnTimeCount;
 
                 double compRate = assigned > 0 ? Math.Round(((double)completed / assigned) * 100.0, 1) : 0.0;
                 double compPts = Math.Round(compRate * 0.5, 1);
@@ -769,9 +724,7 @@ namespace DigiTask.Infrastructure.Services
                 double lowOverdueRate = assigned > 0 ? Math.Max(0.0, Math.Round(100.0 - overdueRatio, 1)) : 0.0;
                 double lowOverduePts = Math.Round(lowOverdueRate * 0.2, 1);
 
-                int totalScore = (assigned > 0 && emp.CalculatedScore > 0)
-                    ? (int)Math.Round(emp.CalculatedScore)
-                    : (assigned > 0 ? Math.Clamp((int)Math.Round(compPts + onTimePts + lowOverduePts), 0, 100) : 0);
+                int totalScore = (int)Math.Round(emp.CalculatedScore);
 
                 string tierLabel;
                 string tierColorHex;
@@ -819,7 +772,6 @@ namespace DigiTask.Infrastructure.Services
                 double offset = circumference * (1.0 - progress);
 
                 var trends = emp.WeeklyTrends ?? new List<WeeklyDeliveryTrendDto>();
-                if (trends.Count == 0) trends = GetDefaultTrends();
 
                 string breakdownTitle = "Monthly Performance Breakdown";
                 string breakdownSubtitle = $"Detailed month-by-month delivery, completion rates and tracked working time for {emp.EmployeeName}";
@@ -880,7 +832,7 @@ namespace DigiTask.Infrastructure.Services
                 </div>
                 <div class=""hero-meta-badges"">
                     <div class=""tier-pill"" style=""color:{tierColorHex}; background:{tierBgHex}; border-color:{tierBorderHex};"">{tierLabel}</div>
-                    <div class=""delta-pill"">{emp.ScoreDelta ?? "+0.0 vs previous"}</div>
+                    {(string.IsNullOrWhiteSpace(emp.ScoreDelta) ? "" : $"<div class=\"delta-pill\">{emp.ScoreDelta}</div>")}
                 </div>
             </div>
         </div>

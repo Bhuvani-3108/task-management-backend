@@ -126,6 +126,11 @@ namespace DigiTask.Api.Controllers
             };
 
             var result = await _mediator.Send(query);
+            if (result.EmployeeReports.Count == 0)
+            {
+                return NotFound("No employee performance data was found for the requested period.");
+            }
+
             var pdfBytes = _pdfService.GenerateTaskReportPdf(result);
 
             var cleanLabel = (result.Summary?.FilterLabel ?? "Report").Replace(" ", "_").Replace("-", "_");
@@ -180,6 +185,11 @@ namespace DigiTask.Api.Controllers
             };
 
             var result = await _mediator.Send(query);
+            if (result.EmployeeReports.Count == 0)
+            {
+                return NotFound("No employee performance data was found for the requested period.");
+            }
+
             var html = _pdfService.GenerateTaskReportHtml(result);
 
             return Content(html, "text/html", System.Text.Encoding.UTF8);

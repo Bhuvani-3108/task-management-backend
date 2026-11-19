@@ -59,7 +59,7 @@ namespace DigiTask.Application.DTOs
         public int DoneOnTimeCount { get; set; }
         public int OverdueCount { get; set; }
         public double CalculatedScore { get; set; }
-        public string ScoreDelta { get; set; } = "+0.0 vs previous";
+        public string ScoreDelta { get; set; } = string.Empty;
         public string DeltaType { get; set; } = "up";
         public double LowOverdueRate { get; set; }
         public double CompletionPoints { get; set; }
