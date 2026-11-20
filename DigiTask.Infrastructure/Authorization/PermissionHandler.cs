@@ -38,8 +38,11 @@ namespace DigiTask.Infrastructure.Authorization
                 return;
             }
 
+            var permissionRole = role == RoleType.Management
+                ? RoleType.SuperAdmin
+                : role;
             var hasPermission = await _rolePermissionRepository
-                .HasPermissionAsync(role, requirement.Permission);
+                .HasPermissionAsync(permissionRole, requirement.Permission);
 
             if (hasPermission)
             {

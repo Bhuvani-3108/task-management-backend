@@ -65,7 +65,7 @@ namespace DigiTask.Infrastructure.Repositories
 
             if (department.HasValue)
             {
-                query = query.Where(x => (int)x.Department == department.Value);
+                query = query.Where(x => x.Department == department.Value);
             }
             if (isActive.HasValue)
             {
@@ -104,7 +104,7 @@ namespace DigiTask.Infrastructure.Repositories
             int department)
         {
             return await _context.Employees
-                .Where(x => (int)x.Department == department && x.IsActive)
+                .Where(x => x.Department == department && x.IsActive)
                 .OrderBy(x => x.FirstName)
                 .ToListAsync();
         }

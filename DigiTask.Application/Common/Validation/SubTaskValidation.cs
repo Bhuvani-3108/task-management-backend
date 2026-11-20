@@ -144,7 +144,7 @@ namespace DigiTask.Application.Common.Validation
             int currentUserId,
             RoleType currentUserRole)
         {
-            if (currentUserRole == RoleType.SuperAdmin)
+            if (currentUserRole.IsAdministrator())
             {
                 return true;
             }
@@ -168,7 +168,7 @@ namespace DigiTask.Application.Common.Validation
             int currentUserId,
             RoleType currentUserRole)
         {
-            if (currentUserRole == RoleType.SuperAdmin)
+            if (currentUserRole.IsAdministrator())
             {
                 return true;
             }
@@ -186,7 +186,7 @@ namespace DigiTask.Application.Common.Validation
                 return true;
             }
 
-            return currentUserRole != RoleType.SuperAdmin &&
+            return !currentUserRole.IsAdministrator() &&
                 task.TaskAssignees.Any(x => x.EmployeeId == currentUserId);
         }
 
@@ -195,7 +195,7 @@ namespace DigiTask.Application.Common.Validation
             int currentUserId,
             RoleType currentUserRole)
         {
-            return currentUserRole != RoleType.SuperAdmin &&
+            return !currentUserRole.IsAdministrator() &&
                 assignedToId == currentUserId;
         }
 

@@ -27,7 +27,7 @@ namespace DigiTask.Infrastructure.Services
                 new Claim(JwtRegisteredClaimNames.Sub, admin.Id.ToString()),
                 new Claim("AdminId", admin.Id.ToString()),
                 new Claim(ClaimTypes.Name, admin.Email),
-                new Claim(ClaimTypes.Role, RoleType.SuperAdmin.ToString())
+                new Claim(ClaimTypes.Role, admin.Role.ToString())
             };
 
             return GenerateToken(claims);

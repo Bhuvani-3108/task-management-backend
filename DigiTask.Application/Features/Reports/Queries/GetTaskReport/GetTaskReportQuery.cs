@@ -8,7 +8,7 @@ namespace DigiTask.Application.Features.Reports.Queries.GetTaskReport
 {
     public class GetTaskReportQuery : IRequest<TaskReportDto>
     {
-        public DepartmentType? Department { get; set; }
+        public int? Department { get; set; }
         public int? EmployeeId { get; set; }
         public string? FilterType { get; set; }
         public int? Month { get; set; }
@@ -38,11 +38,11 @@ namespace DigiTask.Application.Features.Reports.Queries.GetTaskReport
 
         public async Task<TaskReportDto> Handle(GetTaskReportQuery request, CancellationToken cancellationToken)
         {
-            DepartmentType? department = request.Department;
+            int? department = request.Department;
             int? employeeId = request.EmployeeId;
 
             // Restrict scope based on role if not SuperAdmin
-            if (request.CurrentUserRole != RoleType.SuperAdmin)
+            if (!request.CurrentUserRole.IsAdministrator())
             {
                 EmployeeEntity? currentEmployee = null;
                 if (request.CurrentUserId > 0)

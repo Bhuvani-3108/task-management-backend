@@ -63,7 +63,7 @@ namespace DigiTask.Application.Features.Auth.Commands.Login
                     new RefreshTokenEntity
                     {
                         UserId = admin.Id,
-                        Role = RoleType.SuperAdmin,
+                        Role = admin.Role,
                         Token = refreshToken,
                         ExpiresAt = _dateTimeProvider.Now.AddDays(7),
                         IsRevoked = false
@@ -74,6 +74,7 @@ namespace DigiTask.Application.Features.Auth.Commands.Login
                 return new AuthResponseDto
                 {
                     Id = admin.Id,
+                    FirstName = string.IsNullOrWhiteSpace(admin.Name) ? "Admin" : admin.Name,
                     Email = admin.Email,
                     Role = admin.Role,
                     AccessToken = accessToken,

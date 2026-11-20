@@ -39,7 +39,7 @@ namespace DigiTask.Application.DTOs
         public string EmployeeCode { get; set; } = string.Empty; // e.g. "EMP001"
         public string EmployeeName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
-        public DepartmentType? Department { get; set; }
+        public int? Department { get; set; }
         public string DepartmentName { get; set; } = string.Empty;
         public string Designation { get; set; } = string.Empty;
         public RoleType Role { get; set; }

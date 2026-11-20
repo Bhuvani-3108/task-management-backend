@@ -11,7 +11,7 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetTaskStatusOverview
         public int EmployeeId { get; set; }
 
         public RoleType Role { get; set; }
-        public DepartmentType? Department { get; set; }
+        public int? Department { get; set; }
 
     }
 

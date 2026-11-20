@@ -130,7 +130,7 @@ namespace DigiTask.Application.Common.Validation
         {
 
             // SuperAdmin can edit any task
-            if (currentUserRole == RoleType.SuperAdmin)
+            if (currentUserRole.IsAdministrator())
             {
                 return;
             }

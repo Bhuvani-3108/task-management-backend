@@ -68,7 +68,7 @@ namespace DigiTask.Infrastructure.Repositories
 
             if (department.HasValue)
             {
-                query = query.Where(x => (int)x.Department == department.Value);
+                query = query.Where(x => x.Department == department.Value);
             }
 
             if (status.HasValue)
@@ -195,7 +195,7 @@ namespace DigiTask.Infrastructure.Repositories
 
 
         public async Task<TaskStatusOverviewDto> GetTaskStatusOverviewAsync(
-            DepartmentType? department)
+            int? department)
         {
             var today = DateTime.UtcNow;
             var query = _context.Tasks
@@ -204,7 +204,7 @@ namespace DigiTask.Infrastructure.Repositories
 
             if (department.HasValue)
             {
-                query = query.Where(x => x.Department == department);
+                query = query.Where(x => x.Department == department.Value);
             }
 
             var tasks = await query.ToListAsync();
@@ -252,7 +252,7 @@ namespace DigiTask.Infrastructure.Repositories
         }
 
         public async Task<List<RecentTaskDto>> GetRecentTasksAsync(
-            DepartmentType? department,
+            int? department,
             int? assigneeId)
         {
             var query = _context.Tasks
@@ -265,7 +265,7 @@ namespace DigiTask.Infrastructure.Repositories
 
             if (department.HasValue)
             {
-                query = query.Where(x => x.Department == department);
+                query = query.Where(x => x.Department == department.Value);
             }
 
             if (assigneeId.HasValue)
@@ -302,7 +302,7 @@ namespace DigiTask.Infrastructure.Repositories
         }
 
         public async Task<List<EmployeePerformanceDto>> GetEmployeePerformanceAsync(
-            DepartmentType? department,
+            int? department,
             int? targetEmployeeId,
             PerformanceFilterType filterType,
             int? month = null,
@@ -402,6 +402,9 @@ namespace DigiTask.Infrastructure.Repositories
             }
 
             var employees = await employeesQuery.ToListAsync();
+            var departmentNames = await _context.Departments
+                .AsNoTracking()
+                .ToDictionaryAsync(x => x.Id, x => x.DepartmentName);
 
             var allTasks = await _context.Tasks
                 .Include(t => t.TaskAssignees)
@@ -673,15 +676,9 @@ namespace DigiTask.Infrastructure.Repositories
                 string avatarColor = avatarColors[colorIndex];
 
                 // Department Name
-                string deptName = emp.Department switch
-                {
-                    DepartmentType.SoftwareDevelopment => "Software Development",
-                    DepartmentType.CreativeTeam => "Creative Team",
-                    DepartmentType.DigitalMarketing => "Digital Marketing",
-                    DepartmentType.SalesAndMarketing => "Sales & Marketing",
-                    DepartmentType.Accounts => "Accounts",
-                    _ => emp.Department.ToString()
-                };
+                var deptName = departmentNames.TryGetValue(emp.Department, out var departmentName)
+                    ? departmentName
+                    : emp.Department.ToString();
 
                 string designationName = emp.Designation;
 
@@ -713,7 +710,7 @@ namespace DigiTask.Infrastructure.Repositories
         }
 
         public async Task<TaskReportDto> GetTaskReportAsync(
-            DepartmentType? department,
+            int? department,
             int? employeeId,
             string? filterType,
             int? month,
@@ -854,6 +851,9 @@ namespace DigiTask.Infrastructure.Repositories
                 employeesQuery = employeesQuery.Where(x => x.Id == employeeId.Value);
 
             var employees = await employeesQuery.ToListAsync();
+            var departmentNames = await _context.Departments
+                .AsNoTracking()
+                .ToDictionaryAsync(x => x.Id, x => x.DepartmentName);
 
             var tasksQuery = _context.Tasks
                 .Include(t => t.TaskAssignees)
@@ -1122,6 +1122,9 @@ namespace DigiTask.Infrastructure.Repositories
                 string scoreDeltaLabel = scoreDelta >= 0
                     ? $"+{scoreDelta}.0 vs previous"
                     : $"{scoreDelta}.0 vs previous";
+                var departmentName = departmentNames.TryGetValue(emp.Department, out var name)
+                    ? name
+                    : emp.Department.ToString();
 
                 employeeReports.Add(new EmployeeReportItemDto
                 {
@@ -1130,7 +1133,7 @@ namespace DigiTask.Infrastructure.Repositories
                     EmployeeName = $"{emp.FirstName} {emp.LastName}".Trim(),
                     Email = emp.Email ?? string.Empty,
                     Department = emp.Department,
-                    DepartmentName = TaskMetricsHelper.FormatDepartment(emp.Department),
+                    DepartmentName = departmentName,
                     Designation = emp.Designation,
                     Role = emp.Role,
                     RoleName = emp.Role.ToString(),

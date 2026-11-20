@@ -10,7 +10,7 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetRecentTasks
     {
         public int EmployeeId { get; set; }
         public RoleType Role { get; set; }
-        public DepartmentType? Department { get; set; }
+        public int? Department { get; set; }
         public int? AssigneeId { get; set; }
 
 
@@ -37,10 +37,10 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetRecentTasks
             GetRecentTasksQuery request,
             CancellationToken cancellationToken)
         {
-            DepartmentType? department = null;
+            int? department = null;
             int? assigneeId = null;
 
-            if (request.Role == RoleType.SuperAdmin)
+            if (request.Role.IsAdministrator())
             {
                 // Admin sees all tasks across all departments/assignees by default, or filters if query params are provided
                 department = request.Department;

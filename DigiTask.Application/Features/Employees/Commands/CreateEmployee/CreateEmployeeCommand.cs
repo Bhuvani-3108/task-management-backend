@@ -77,7 +77,7 @@
                     LastName = request.LastName.Trim(),
                     Email = request.Email.Trim().ToLower(),
                     Designation = request.Designation.Trim(),
-                    Department = (DepartmentType)request.Department,
+                    Department = request.Department,
                     Role = request.Role,
                     PasswordHash = _passwordService.Hash(request.Password),
                     IsActive = true,

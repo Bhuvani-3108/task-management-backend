@@ -14,7 +14,7 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetPerformance
 
         public RoleType CurrentUserRole { get; set; }
 
-        public DepartmentType? Department { get; set; }
+        public int? Department { get; set; }
 
         public int? TargetEmployeeId { get; set; }
 
@@ -50,10 +50,10 @@ namespace DigiTask.Application.Features.Dashboard.Queries.GetPerformance
             GetEmployeePerformanceQuery request,
             CancellationToken cancellationToken)
         {
-            DepartmentType? department = request.Department;
+            int? department = request.Department;
             int? targetEmployeeId = request.TargetEmployeeId;
 
-            if (request.CurrentUserRole == RoleType.SuperAdmin)
+            if (request.CurrentUserRole.IsAdministrator())
             {
                 // Admin has full visibility across all departments and employees
                 department = request.Department;

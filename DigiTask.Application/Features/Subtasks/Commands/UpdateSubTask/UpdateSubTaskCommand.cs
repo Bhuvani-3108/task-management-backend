@@ -255,7 +255,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                     RoleType notifyRole;
 
                 bool isAssignee =
-                     request.UpdatedByRole != RoleType.SuperAdmin &&
+                     !request.UpdatedByRole.IsAdministrator() &&
                      currentUserId == subTask.AssignedToId;
 
                 if (isAssignee)
