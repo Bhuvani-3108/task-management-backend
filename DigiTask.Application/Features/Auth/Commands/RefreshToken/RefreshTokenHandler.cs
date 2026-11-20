@@ -50,7 +50,7 @@ namespace DigiTask.Application.Features.Auth.Commands.RefreshToken
                 throw new UnauthorizedAccessException("Refresh token expired.");
 
 
-            if (storedToken.Role == RoleType.SuperAdmin)
+            if (storedToken.Role.IsAdministrator())
             {
                 var admin =
                     await _adminRepo.GetByIdAsync(storedToken.UserId);
@@ -69,7 +69,7 @@ namespace DigiTask.Application.Features.Auth.Commands.RefreshToken
                 var newTokenEntity = new RefreshTokenEntity
                 {
                     UserId = admin.Id,
-                    Role = RoleType.SuperAdmin,
+                    Role = admin.Role,
                     Token = newRefreshToken,
                     ExpiresAt = _dateTimeProvider.Now.AddDays(refreshDays),
                     IsRevoked = false
@@ -81,6 +81,7 @@ namespace DigiTask.Application.Features.Auth.Commands.RefreshToken
                 return new AuthResponseDto
                 {
                     Id = admin.Id,
+                    FirstName = string.IsNullOrWhiteSpace(admin.Name) ? "Admin" : admin.Name,
                     Email = admin.Email,
                     Role = admin.Role,
                     AccessToken = newAccessToken,

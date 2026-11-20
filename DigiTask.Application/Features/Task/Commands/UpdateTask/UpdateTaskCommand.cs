@@ -150,7 +150,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
 
 
             if (request.Department.HasValue &&
-                (int)task.Department != request.Department.Value)
+                task.Department != request.Department.Value)
             {
                 task.Activities.Add(new TaskActivityEntity
                 {
@@ -162,7 +162,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                     CreatedAt = _dateTimeProvider.Now
                 });
 
-                task.Department = (DepartmentType)request.Department.Value;
+                task.Department = request.Department.Value;
             }
 
 
@@ -191,9 +191,9 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                     if (!employee.IsActive)
                         throw new ArgumentException("Cannot assign task to an inactive employee.");
 
-                    var departmentToCheck = request.Department ?? (int)task.Department;
+                    var departmentToCheck = request.Department ?? task.Department;
 
-                    if ((int)employee.Department != departmentToCheck)
+                    if (employee.Department != departmentToCheck)
                         throw new ArgumentException("Selected employee does not belong to the selected department.");
 
                     requestedEmployees[employeeId] = employee;

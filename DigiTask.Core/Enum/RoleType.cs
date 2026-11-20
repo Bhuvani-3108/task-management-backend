@@ -4,6 +4,7 @@
     {
         SuperAdmin = 1,
         TeamLead = 2,
-        Employee = 3
+        Employee = 3,
+        Management = 4
     }
 }

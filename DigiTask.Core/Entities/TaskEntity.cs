@@ -8,7 +8,7 @@ namespace DigiTask.Core.Entities
 
         public string TaskName { get; set; } = string.Empty;
 
-        public DepartmentType Department { get; set; }
+        public int Department { get; set; }
 
         public int AssignedToId { get; set; }
 

@@ -35,16 +35,16 @@ namespace DigiTask.Application.Interfaces
         Task<int> GetActiveTasksCountAsync();
         //Task<List<RecentTaskDto>> GetRecentTasksAsync(int count);
         Task<List<RecentTaskDto>> GetRecentTasksAsync(
-            DepartmentType? department,
+            int? department,
             int? assigneeId);
         //Task<TaskStatusOverviewDto> GetTaskStatusOverviewAsync();
 
         Task<TaskStatusOverviewDto> GetTaskStatusOverviewAsync(
-    DepartmentType? department);
+    int? department);
         Task<int> GetOverdueTasksCountAsync();
 
         Task<List<EmployeePerformanceDto>> GetEmployeePerformanceAsync(
-          DepartmentType? department,
+          int? department,
           int? targetEmployeeId,
           PerformanceFilterType filterType,
           int? month = null,
@@ -54,7 +54,7 @@ namespace DigiTask.Application.Interfaces
           string? period = null);
 
         Task<TaskReportDto> GetTaskReportAsync(
-            DepartmentType? department,
+            int? department,
             int? employeeId,
             string? filterType,
             int? month,

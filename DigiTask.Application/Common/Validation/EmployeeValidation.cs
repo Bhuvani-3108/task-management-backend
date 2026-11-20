@@ -43,7 +43,7 @@ namespace DigiTask.Application.Common.Validation
 
         private static void ValidateSuperAdmin(RoleType role, string context)
         {
-            if (role == RoleType.SuperAdmin)
+            if (role.IsAdministrator())
             {
                 throw new UnauthorizedAccessException(
                     $"SuperAdmin cannot be {context}.");

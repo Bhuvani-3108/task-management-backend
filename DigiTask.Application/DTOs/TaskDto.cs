@@ -11,7 +11,7 @@ namespace DigiTask.Application.DTOs
 
         public required string TaskName { get; set; }
 
-        public DepartmentType Department { get; set; }
+        public int Department { get; set; }
 
         public List<int> AssignedToIds { get; set; } = new();
 
@@ -52,7 +52,7 @@ namespace DigiTask.Application.DTOs
     {
         public required string TaskName { get; set; }
 
-        public DepartmentType Department { get; set; }
+        public int Department { get; set; }
 
         public List<int> AssignedToIds { get; set; } = new();
 
@@ -69,7 +69,7 @@ namespace DigiTask.Application.DTOs
 
         public string? TaskName { get; set; }
 
-        public DepartmentType? Department { get; set; }
+        public int? Department { get; set; }
 
         public int? AssignedToId { get; set; }
 

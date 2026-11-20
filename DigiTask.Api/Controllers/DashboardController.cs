@@ -55,7 +55,7 @@ namespace DigiTask.Api.Controllers
         [HttpGet("performance")]
         [Permission("View Dashboard")]
         public async Task<ActionResult<ApiResponse<List<EmployeePerformanceDto>>>> GetPerformance(
-            [FromQuery] DepartmentType? department,
+            [FromQuery] int? department,
             [FromQuery] int? employeeId = null,
             [FromQuery] PerformanceFilterType filterType = PerformanceFilterType.Monthly,
             [FromQuery] int? month = null,
@@ -70,7 +70,7 @@ namespace DigiTask.Api.Controllers
                 : RoleType.Employee;
 
             int currentUserId = 0;
-            if (role != RoleType.SuperAdmin)
+            if (!role.IsAdministrator())
             {
                 var empIdClaim = User.FindFirst("EmployeeId")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 if (!string.IsNullOrEmpty(empIdClaim) && int.TryParse(empIdClaim, out int parsedId))
@@ -132,7 +132,7 @@ namespace DigiTask.Api.Controllers
         [HttpGet("recent-tasks")]
         [Permission("View Dashboard")]
         public async Task<ActionResult<ApiResponse<List<RecentTaskDto>>>> GetRecentTasks(
-            [FromQuery] DepartmentType? department,
+            [FromQuery] int? department,
             [FromQuery] int? assigneeId)
         {
             var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value ?? User.FindFirst("role")?.Value;
@@ -142,7 +142,7 @@ namespace DigiTask.Api.Controllers
 
             int employeeId = 0;
 
-            if (role != RoleType.SuperAdmin)
+            if (!role.IsAdministrator())
             {
                 var empIdClaim = User.FindFirst("EmployeeId")?.Value 
                     ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value 

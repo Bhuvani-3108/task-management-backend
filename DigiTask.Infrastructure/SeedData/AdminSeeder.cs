@@ -21,6 +21,7 @@ namespace DigiTask.Infrastructure.SeedData
             {
                 var defaultAdmin = new AdminEntity
                 {
+                    Name = "Admin",
                     Email = "admin@digitask.com",
                     PasswordHash = passwordService.Hash("Admin@123"),
                     Role = RoleType.SuperAdmin,

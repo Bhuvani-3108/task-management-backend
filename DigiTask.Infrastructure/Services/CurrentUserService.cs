@@ -19,7 +19,8 @@ public class CurrentUserService : ICurrentUserService
 
             var role = user?.FindFirstValue(ClaimTypes.Role);
 
-            if (role == RoleType.SuperAdmin.ToString())
+            if (Enum.TryParse<RoleType>(role, out var parsedRole) &&
+                parsedRole.IsAdministrator())
             {
                 return int.Parse(user!.FindFirstValue("AdminId")!);
             }

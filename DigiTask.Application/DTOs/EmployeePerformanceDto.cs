@@ -21,8 +21,8 @@ namespace DigiTask.Application.DTOs
         public string EmployeeName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
 
-        public DepartmentType? Department { get; set; }
-        public int? DepartmentId => (int?)Department;
+        public int? Department { get; set; }
+        public int? DepartmentId => Department;
         public string DepartmentName { get; set; } = string.Empty;
 
         public string Designation { get; set; } = string.Empty;

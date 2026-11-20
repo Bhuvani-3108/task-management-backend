@@ -44,7 +44,7 @@ namespace DigiTask.Api.Controllers
             }
 
             int currentUserId = 0;
-            if (role != RoleType.SuperAdmin)
+            if (!role.IsAdministrator())
             {
                 var empIdClaim = User.FindFirst("EmployeeId")?.Value
                     ?? User.FindFirst("employeeId")?.Value
@@ -69,7 +69,7 @@ namespace DigiTask.Api.Controllers
 
         [HttpGet("tasks")]
         public async Task<ActionResult<ApiResponse<TaskReportDto>>> GetTaskReport(
-            [FromQuery] DepartmentType? department,
+            [FromQuery] int? department,
             [FromQuery] int? employeeId,
             [FromQuery] string? filterType = "last-6-months",
             [FromQuery] int? month = null,
@@ -100,7 +100,7 @@ namespace DigiTask.Api.Controllers
 
         [HttpGet("pdf")]
         public async Task<IActionResult> GetReportPdf(
-            [FromQuery] DepartmentType? department,
+            [FromQuery] int? department,
             [FromQuery] int? employeeId,
             [FromQuery] string? filterType = "last-6-months",
             [FromQuery] int? month = null,
@@ -147,7 +147,7 @@ namespace DigiTask.Api.Controllers
 
         [HttpGet("download-pdf")]
         public async Task<IActionResult> DownloadReportPdf(
-            [FromQuery] DepartmentType? department,
+            [FromQuery] int? department,
             [FromQuery] int? employeeId,
             [FromQuery] string? filterType = "last-6-months",
             [FromQuery] int? month = null,
@@ -167,7 +167,7 @@ namespace DigiTask.Api.Controllers
             [FromQuery] DateTime? endDate = null)
         {
             var (currentUserId, currentUserEmail, role) = GetUserContext();
-            if (role != RoleType.SuperAdmin)
+            if (!role.IsAdministrator())
             {
                 return Forbid();
             }
@@ -199,7 +199,7 @@ namespace DigiTask.Api.Controllers
 
         [HttpGet("view")]
         public async Task<IActionResult> ViewReportHtml(
-            [FromQuery] DepartmentType? department,
+            [FromQuery] int? department,
             [FromQuery] int? employeeId,
             [FromQuery] string? filterType = "last-6-months",
             [FromQuery] int? month = null,

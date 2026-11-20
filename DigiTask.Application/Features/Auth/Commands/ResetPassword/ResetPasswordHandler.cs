@@ -89,7 +89,7 @@ namespace DigiTask.Application.Features.Auth.Commands.ResetPassword
                 await _adminRepo.UpdateAsync(admin);
 
                 // Revoke active refresh tokens
-                await _refreshTokenRepo.RevokeAllForUserAsync(admin.Id, RoleType.SuperAdmin);
+                await _refreshTokenRepo.RevokeAllForUserAsync(admin.Id, admin.Role);
             }
             else
             {

@@ -87,7 +87,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
                 if (!employee.IsActive)
                     throw new ArgumentException("Cannot assign task to an inactive employee.");
 
-                if ((int)employee.Department != request.Department)
+                if (employee.Department != request.Department)
                     throw new ArgumentException("Selected employee does not belong to the selected department.");
 
             }
@@ -100,7 +100,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
             var task = new TaskEntity
             {
                 TaskName = request.TaskName.Trim(),
-                Department = (DepartmentType)request.Department,
+                Department = request.Department,
                 AssignedToId = request.AssignedToIds.First(),
                 AssignedById = request.AssignedById,
                 Deadline = request.Deadline,

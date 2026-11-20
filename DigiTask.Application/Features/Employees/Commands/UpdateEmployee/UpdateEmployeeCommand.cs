@@ -162,7 +162,7 @@ namespace DigiTask.Application.Features.Employees.Commands.UpdateEmployee
             }
 
             employee.Designation = request.Designation.Trim();
-            employee.Department = (DepartmentType)request.Department;
+            employee.Department = request.Department;
             if (request.IsActive.HasValue)
                 employee.IsActive = request.IsActive.Value;
             employee.Gender = request.Gender;

@@ -461,14 +461,5 @@ namespace DigiTask.Application.Common.Helpers
             return $"{h}h {m}m";
         }
 
-        public static string FormatDepartment(DepartmentType department) => department switch
-        {
-            DepartmentType.SoftwareDevelopment => "Development",
-            DepartmentType.CreativeTeam => "Creative Team",
-            DepartmentType.DigitalMarketing => "Digital Marketing",
-            DepartmentType.SalesAndMarketing => "Sales & Marketing",
-            DepartmentType.Accounts => "Accounts",
-            _ => department.ToString()
-        };
     }
 }
