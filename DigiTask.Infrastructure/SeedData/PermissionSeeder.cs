@@ -8,27 +8,49 @@ namespace DigiTask.Infrastructure.Data.Seed
     {
         public static async Task SeedAsync(ApplicationDbContext context)
         {
-            if (await context.Permissions.AnyAsync())
-                return;
-
-            var permissions = new List<PermissionEntity>
+            var permissions = new Dictionary<int, string>
             {
-                new() { Id = 1, Name = "View Dashboard" },
-                new() { Id = 2, Name = "Create Team" },
-                new() { Id = 3, Name = "View Team" },
-                new() { Id = 4, Name = "Edit Team" },
-                new() { Id = 5, Name = "Delete Team" },
-                new() { Id = 6, Name = "Create Task" },
-                new() { Id = 7, Name = "View Task" },
-                new() { Id = 8, Name = "Edit Task" },
-                new() { Id = 9, Name = "Delete Task" },
-                new() { Id = 10, Name = "View Notification" },
-                new() { Id = 11, Name = "Manage Profile" },
-                new() { Id = 12, Name = "View Roles and Permission" },
-                new() { Id = 13, Name = "Manage Roles and Permission" }
+                [1] = "View Dashboard",
+                [2] = "Create Team",
+                [3] = "View Team",
+                [4] = "Edit Team",
+                [5] = "Delete Team",
+                [6] = "Create Task",
+                [7] = "View Task",
+                [8] = "Edit Task",
+                [9] = "Delete Task",
+                [10] = "View Notification",
+                [11] = "Manage Profile",
+                [12] = "View Roles and Permission",
+                [13] = "Manage Roles and Permission",
+                [14] = "Create Management",
+                [15] = "Edit Management",
+                [16] = "View Management",
+                [17] = "Delete Management"
             };
 
-            await context.Permissions.AddRangeAsync(permissions);
+            foreach (var permission in permissions)
+            {
+                var existing = await context.Permissions
+                    .FirstOrDefaultAsync(p => p.Id == permission.Key);
+
+                if (existing == null)
+                {
+                    context.Permissions.Add(new PermissionEntity
+                    {
+                        Id = permission.Key,
+                        Name = permission.Value
+                    });
+                }
+                else if (!string.Equals(
+                    existing.Name,
+                    permission.Value,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    existing.Name = permission.Value;
+                }
+            }
+
             await context.SaveChangesAsync();
         }
     }

@@ -4,7 +4,7 @@ namespace DigiTask.Core.Enum
     {
         public static bool IsAdministrator(this RoleType role)
         {
-            return role is RoleType.SuperAdmin or RoleType.Management;
+            return role == RoleType.SuperAdmin;
         }
     }
 }

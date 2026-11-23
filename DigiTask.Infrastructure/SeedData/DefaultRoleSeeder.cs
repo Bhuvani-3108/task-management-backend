@@ -11,22 +11,30 @@ namespace DigiTask.Infrastructure.SeedData
     {
         public static async Task SeedAsync(ApplicationDbContext context)
         {
-            if (!await context.Roles.AnyAsync())
+            foreach (var role in Enum.GetValues<RoleType>())
             {
-                var roles = Enum.GetValues(typeof(RoleType))
-                    .Cast<RoleType>()
-                    .Select(r => new RoleEntity
+                var roleId = (int)role;
+                var existingRole = await context.Roles
+                    .FirstOrDefaultAsync(r => r.Id == roleId);
+
+                if (existingRole == null)
+                {
+                    context.Roles.Add(new RoleEntity
                     {
-                        Id = (int)r,
-                        Name = r.ToString().ToUpper()
-                    })
-                    .ToList();
-
-                await context.Roles.AddRangeAsync(roles);
-                await context.SaveChangesAsync();
-
-                Console.WriteLine("✅ Default roles seeded from enum.");
+                        Id = roleId,
+                        Name = role.ToString().ToUpperInvariant()
+                    });
+                }
+                else if (!string.Equals(
+                    existingRole.Name,
+                    role.ToString().ToUpperInvariant(),
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    existingRole.Name = role.ToString().ToUpperInvariant();
+                }
             }
+
+            await context.SaveChangesAsync();
         }
     }
 }

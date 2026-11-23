@@ -8,6 +8,7 @@
         OnHold = 4,
         Pending=5,
         QcTesting=6,
-        Completed=7
+        Completed=7,
+        Rework=8
     }
 }

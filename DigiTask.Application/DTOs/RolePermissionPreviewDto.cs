@@ -9,5 +9,7 @@
         public bool TeamLead { get; set; }
 
         public bool Employee { get; set; }
+
+        public bool Management { get; set; }
     }
 }
