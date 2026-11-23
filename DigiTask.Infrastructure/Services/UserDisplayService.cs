@@ -20,7 +20,7 @@ namespace DigiTask.Infrastructure.Services
             int id,
             RoleType role)
         {
-            if (role.IsAdministrator())
+            if (role is RoleType.SuperAdmin or RoleType.Management)
             {
                 var admin = await _adminRepository.GetByIdAsync(id);
                 return admin?.Name ?? "Admin";
@@ -39,7 +39,7 @@ namespace DigiTask.Infrastructure.Services
             int id,
             RoleType role)
         {
-            if (role.IsAdministrator())
+            if (role is RoleType.SuperAdmin or RoleType.Management)
             {
                 var admin = await _adminRepository.GetByIdAsync(id);
                 return admin?.Email;
