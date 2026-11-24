@@ -16,7 +16,7 @@ namespace DigiTask.Infrastructure.Repositories
 
         public async Task<List<DepartmentEntity>> GetAllAsync(bool? isActive = null)
         {
-            var query = _context.Departments.AsQueryable();
+            var query = _context.Departments.AsNoTracking().AsQueryable();
 
             if (isActive.HasValue)
             {

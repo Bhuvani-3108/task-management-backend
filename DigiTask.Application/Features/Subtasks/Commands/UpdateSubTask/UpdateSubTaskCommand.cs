@@ -82,8 +82,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
 
             SubTaskValidation.Validate(
                 request,
-                subTask,
-                _dateTimeProvider);
+                subTask);
 
             var task =
            await _taskRepository.GetByIdAsync(subTask.TaskId);

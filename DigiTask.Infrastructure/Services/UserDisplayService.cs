@@ -7,6 +7,7 @@ namespace DigiTask.Infrastructure.Services
     {
         private readonly IEmployeeRepository _employeeRepository;
         private readonly IAdminRepository _adminRepository;
+        private readonly Dictionary<(int Id, RoleType Role), string> _displayNameCache = new();
 
         public UserDisplayService(
             IEmployeeRepository employeeRepository,
@@ -20,19 +21,28 @@ namespace DigiTask.Infrastructure.Services
             int id,
             RoleType role)
         {
+            var key = (id, role);
+            if (_displayNameCache.TryGetValue(key, out var cachedName))
+            {
+                return cachedName;
+            }
+
+            string displayName;
             if (role is RoleType.SuperAdmin or RoleType.Management)
             {
                 var admin = await _adminRepository.GetByIdAsync(id);
-                return admin?.Name ?? "Admin";
+                displayName = admin?.Name ?? "Admin";
+            }
+            else
+            {
+                var employee = await _employeeRepository.GetByIdAsync(id);
+                displayName = employee == null
+                    ? string.Empty
+                    : $"{employee.FirstName} {employee.LastName}";
             }
 
-            var employee =
-                await _employeeRepository.GetByIdAsync(id);
-
-            if (employee == null)
-                return string.Empty;
-
-            return $"{employee.FirstName} {employee.LastName}";
+            _displayNameCache[key] = displayName;
+            return displayName;
         }
 
         public async Task<string?> GetUserEmail(

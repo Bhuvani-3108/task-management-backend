@@ -36,6 +36,19 @@ namespace DigiTask.Infrastructure.Repositories
                 .FirstOrDefaultAsync(x => x.Id == id);
         }
 
+        public async Task<List<EmployeeEntity>> GetByIdsAsync(IEnumerable<int> ids)
+        {
+            var employeeIds = ids.Distinct().ToArray();
+            if (employeeIds.Length == 0)
+            {
+                return new List<EmployeeEntity>();
+            }
+
+            return await _context.Employees
+                .Where(employee => employeeIds.Contains(employee.Id))
+                .ToListAsync();
+        }
+
         public async Task UpdateAsync(EmployeeEntity employee)
         {
             _context.Employees.Update(employee);
@@ -61,7 +74,7 @@ namespace DigiTask.Infrastructure.Repositories
            int page,
            int pageSize)
         {
-            var query = _context.Employees.AsQueryable();
+            var query = _context.Employees.AsNoTracking().AsQueryable();
 
             if (department.HasValue)
             {
@@ -104,6 +117,7 @@ namespace DigiTask.Infrastructure.Repositories
             int department)
         {
             return await _context.Employees
+                .AsNoTracking()
                 .Where(x => x.Department == department && x.IsActive)
                 .OrderBy(x => x.FirstName)
                 .ToListAsync();

@@ -36,7 +36,7 @@ namespace DigiTask.API.Controllers
         }
 
         [HttpGet]
-        [Authorize(Roles = nameof(RoleType.SuperAdmin))]
+        [Authorize(Roles = nameof(RoleType.SuperAdmin) + "," + nameof(RoleType.Management))]
         public async Task<ActionResult<ApiResponse<List<AdminProfileDto>>>> GetAdminUsers()
         {
             var result = await _mediator.Send(new GetAdminUsersQuery());

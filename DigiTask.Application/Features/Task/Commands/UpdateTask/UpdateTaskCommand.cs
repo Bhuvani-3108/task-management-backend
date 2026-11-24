@@ -96,7 +96,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                 await _userDisplayService.GetUserDisplayName(
                     request.UpdatedById,
                     request.UpdatedByRole);
- 
+
+            var assignmentEmailRecipients = new List<EmployeeEntity>();
 
             if (!string.IsNullOrWhiteSpace(request.TaskName) &&
                 task.TaskName != request.TaskName.Trim())
@@ -181,11 +182,12 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                     .Except(oldAssignees)
                     .ToList();
 
+                var employees = await _employeeRepository.GetByIdsAsync(request.AssignedToIds);
+                var employeesById = employees.ToDictionary(employee => employee.Id);
+
                 foreach (var employeeId in request.AssignedToIds)
                 {
-                    var employee = await _employeeRepository.GetByIdAsync(employeeId);
-
-                    if (employee == null)
+                    if (!employeesById.TryGetValue(employeeId, out var employee))
                         throw new KeyNotFoundException("Employee not found.");
 
                     if (!employee.IsActive)
@@ -243,6 +245,12 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                             $"New task '{task.TaskName}' assigned by {updatedByName}.",
                             NotificationType.TaskAssigned,
                             task.Id);
+
+                        if (employee.Id != request.UpdatedById ||
+                            employee.Role != request.UpdatedByRole)
+                        {
+                            assignmentEmailRecipients.Add(employee);
+                        }
                     }
                 }
             }
@@ -368,6 +376,20 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
             }
 
             await _taskRepository.UpdateAsync(task);
+
+            if (assignmentEmailRecipients.Count > 0)
+            {
+                var taskUrl = ClientAppUrlHelper.GetTaskUrl(_configuration, task.Id);
+                await Task.WhenAll(assignmentEmailRecipients.Select(employee =>
+                    _emailService.SendTaskAssignedEmailAsync(
+                        employee.Email,
+                        updatedByName,
+                        task.TaskName,
+                        task.Priority.ToString(),
+                        task.Deadline,
+                        taskUrl,
+                        "assigned a task to you.")));
+            }
 
             var assignedByName =
                 await _userDisplayService.GetUserDisplayName(

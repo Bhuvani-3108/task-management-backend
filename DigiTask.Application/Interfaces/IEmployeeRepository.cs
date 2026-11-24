@@ -9,6 +9,8 @@ namespace DigiTask.Application.Interfaces
 
         Task<EmployeeEntity?> GetByIdAsync(int id);
 
+        Task<List<EmployeeEntity>> GetByIdsAsync(IEnumerable<int> ids);
+
         Task<EmployeeEntity> CreateAsync(EmployeeEntity employee);
 
         //Task<List<EmployeeEntity>> GetAllAsync();

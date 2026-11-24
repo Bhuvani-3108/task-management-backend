@@ -29,8 +29,7 @@ namespace DigiTask.Application.Common.Validation
 
         public static void Validate(
             UpdateSubTaskCommand request,
-            SubTaskEntity subTask,
-            IDateTimeProvider dateTimeProvider)
+            SubTaskEntity subTask)
         {
             ValidateSubTaskExists(subTask);
 
