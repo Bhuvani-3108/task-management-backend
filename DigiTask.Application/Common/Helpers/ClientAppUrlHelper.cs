@@ -5,7 +5,7 @@ namespace DigiTask.Application.Common.Helpers
     public static class ClientAppUrlHelper
     {
         public static string GetTaskUrl(IConfiguration configuration, int taskId) =>
-            $"{GetBaseUrl(configuration)}/dashboard?taskId={taskId}";
+            $"{GetBaseUrl(configuration)}/task?openTaskId={taskId}";
 
         public static string GetPasswordResetUrl(
             IConfiguration configuration,

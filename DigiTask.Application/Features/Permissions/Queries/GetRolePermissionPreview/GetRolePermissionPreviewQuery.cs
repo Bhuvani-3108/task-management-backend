@@ -51,6 +51,10 @@ namespace DigiTask.Application.Features.Permissions.Queries.GetRolePermissionPre
 
                     Employee = rolePermissions.Any(x =>
                         x.Role == RoleType.Employee &&
+                        x.PermissionId == permission.Id),
+
+                    Management = rolePermissions.Any(x =>
+                        x.Role == RoleType.Management &&
                         x.PermissionId == permission.Id)
                 })
                 .ToList();

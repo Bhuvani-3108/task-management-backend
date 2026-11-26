@@ -179,6 +179,7 @@ namespace DigiTask.Api.Controllers
                 Year = year,
                 StartDate = startDate,
                 EndDate = endDate,
+                SummaryOnly = true,
                 CurrentUserId = currentUserId,
                 CurrentUserEmail = currentUserEmail,
                 CurrentUserRole = role

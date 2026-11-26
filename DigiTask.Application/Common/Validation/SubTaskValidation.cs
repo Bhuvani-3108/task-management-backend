@@ -29,8 +29,7 @@ namespace DigiTask.Application.Common.Validation
 
         public static void Validate(
             UpdateSubTaskCommand request,
-            SubTaskEntity subTask,
-            IDateTimeProvider dateTimeProvider)
+            SubTaskEntity subTask)
         {
             ValidateSubTaskExists(subTask);
 
@@ -50,14 +49,6 @@ namespace DigiTask.Application.Common.Validation
         {
             if (subTask == null)
                 throw new KeyNotFoundException("SubTask not found.");
-
-            // CompletedAt is also checked for records created by older versions.
-            if (subTask.Status == TaskStatusType.Completed ||
-                subTask.CompletedAt.HasValue)
-            {
-                throw new InvalidOperationException(
-                    "Completed subtask cannot be updated.");
-            }
         }
 
         private static void ValidateSubTask(
@@ -93,6 +84,7 @@ namespace DigiTask.Application.Common.Validation
                     "Deadline must be a future date and time.");
             }
         }
+
         public static void ValidateEditPermission(
                 SubTaskEntity subTask,
                  TaskEntity task,

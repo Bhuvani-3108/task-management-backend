@@ -61,7 +61,8 @@ namespace DigiTask.Application.Interfaces
             int? year,
             DateTime? startDate,
             DateTime? endDate,
-            DateTime now);
+            DateTime now,
+            bool summaryOnly = false);
 
         Task<TaskEntity?> GetByIdWithAssigneesAsync(int id);
 

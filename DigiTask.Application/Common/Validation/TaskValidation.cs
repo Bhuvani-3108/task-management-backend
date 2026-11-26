@@ -42,12 +42,6 @@ namespace DigiTask.Application.Common.Validation
         {
             if (task == null)
                 throw new KeyNotFoundException("Task not found.");
-
-            if (task.Status == TaskStatusType.Completed)
-            {
-                throw new InvalidOperationException(
-                    "Completed task cannot be updated.");
-            }
         }
 
         private static void ValidateTask(

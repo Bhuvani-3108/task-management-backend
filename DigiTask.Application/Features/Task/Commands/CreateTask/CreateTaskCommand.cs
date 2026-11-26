@@ -77,11 +77,12 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
             TaskValidation.Validate(request, _dateTimeProvider);
             TaskValidation.ValidateImages(request.Images);
 
+            var assignedEmployees = await _employeeRepository.GetByIdsAsync(request.AssignedToIds);
+            var employeesById = assignedEmployees.ToDictionary(employee => employee.Id);
+
             foreach (var employeeId in request.AssignedToIds)
             {
-                var employee = await _employeeRepository.GetByIdAsync(employeeId);
-
-                if (employee == null)
+                if (!employeesById.TryGetValue(employeeId, out var employee))
                     throw new KeyNotFoundException("Assigned employee not found.");
 
                 if (!employee.IsActive)
@@ -127,28 +128,28 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
                 }
             }
 
-            var createdTask = await _taskRepository.CreateAsync(task);
-
-            createdTask.Activities.Add(new TaskActivityEntity
+            task.Activities.Add(new TaskActivityEntity
             {
+                Task = task,
                 ActivityType = TaskActivityType.TaskCreated,
                 ChangedById = request.AssignedById,
                 ChangedByRole = request.AssignedByRole,
                 CreatedAt = _dateTimeProvider.Now
             });
 
-
             foreach (var employeeId in request.AssignedToIds)
             {
-                createdTask.TaskAssignees.Add(new TaskAssignee
+                task.TaskAssignees.Add(new TaskAssignee
                 {
-                    TaskId = createdTask.Id,
-                    EmployeeId = employeeId
+                    Task = task,
+                    EmployeeId = employeeId,
+                    Employee = employeesById[employeeId]
                 });
 
 
-                createdTask.Activities.Add(new TaskActivityEntity
+                task.Activities.Add(new TaskActivityEntity
                 {
+                    Task = task,
                     ActivityType = TaskActivityType.TaskAssigned,
                     ChangedById = request.AssignedById,
                     ChangedByRole = request.AssignedByRole,
@@ -157,17 +158,12 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
                 });
             }
 
-            await _taskRepository.UpdateAsync(createdTask);
-
-            createdTask = await _taskRepository.GetByIdWithAssigneesAsync(createdTask.Id);
-
-            if (createdTask == null)
-                throw new KeyNotFoundException("Task not found.");
+            var createdTask = await _taskRepository.CreateAsync(task);
 
             var emailRecipients = new List<EmployeeEntity>();
-            foreach (var assignee in createdTask.TaskAssignees)
+            foreach (var employeeId in request.AssignedToIds)
             {
-                var employee = assignee.Employee;
+                var employee = employeesById[employeeId];
 
                 if (employee.Id == request.AssignedById &&
                     employee.Role == request.AssignedByRole)

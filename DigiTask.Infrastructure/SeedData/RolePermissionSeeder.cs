@@ -9,18 +9,26 @@ namespace DigiTask.Infrastructure.Data.Seed
     {
         public static async Task SeedAsync(ApplicationDbContext context)
         {
-            if (await context.RolePermissions.AnyAsync())
-                return;
+            var permissionIds = await context.Permissions
+                .Select(permission => permission.Id)
+                .ToListAsync();
 
-            var rolePermissions = Enumerable.Range(1, 13)
-                .Select(permissionId => new RolePermissionEntity
+            foreach (var permissionId in permissionIds)
+            {
+                var exists = await context.RolePermissions.AnyAsync(
+                    rp => rp.Role == RoleType.SuperAdmin &&
+                          rp.PermissionId == permissionId);
+
+                if (!exists)
                 {
-                    Role = RoleType.SuperAdmin,
-                    PermissionId = permissionId
-                })
-                .ToList();
+                    context.RolePermissions.Add(new RolePermissionEntity
+                    {
+                        Role = RoleType.SuperAdmin,
+                        PermissionId = permissionId
+                    });
+                }
+            }
 
-            await context.RolePermissions.AddRangeAsync(rolePermissions);
             await context.SaveChangesAsync();
         }
     }

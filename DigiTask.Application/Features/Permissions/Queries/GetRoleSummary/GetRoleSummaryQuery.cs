@@ -17,11 +17,14 @@ namespace DigiTask.Application.Features.Permissions.Queries.GetRoleSummary
         : IRequestHandler<GetRoleSummaryQuery, List<RoleSummaryDto>>
     {
         private readonly IEmployeeRepository _employeeRepository;
+        private readonly IAdminRepository _adminRepository;
 
         public GetRoleSummaryQueryHandler(
-            IEmployeeRepository employeeRepository)
+            IEmployeeRepository employeeRepository,
+            IAdminRepository adminRepository)
         {
             _employeeRepository = employeeRepository;
+            _adminRepository = adminRepository;
         }
 
         public async Task<List<RoleSummaryDto>> Handle(
@@ -35,6 +38,9 @@ namespace DigiTask.Application.Features.Permissions.Queries.GetRoleSummary
             var employeeCount =
                 await _employeeRepository.GetRoleCountAsync(
                     RoleType.Employee);
+
+            var managementUsers =
+                await _adminRepository.GetByRoleAsync(RoleType.Management);
 
             return new List<RoleSummaryDto>
             {
@@ -54,6 +60,12 @@ namespace DigiTask.Application.Features.Permissions.Queries.GetRoleSummary
                 {
                     RoleName = "Employee",
                     UserCount = employeeCount
+                },
+
+                new()
+                {
+                    RoleName = "Management",
+                    UserCount = managementUsers.Count
                 }
             };
         }

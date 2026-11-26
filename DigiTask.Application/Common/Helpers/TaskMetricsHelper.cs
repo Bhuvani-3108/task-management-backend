@@ -8,7 +8,8 @@ namespace DigiTask.Application.Common.Helpers
         public static bool IsActiveWorkingStatus(TaskStatusType status) =>
             status == TaskStatusType.InProgress ||
             status == TaskStatusType.Pending ||
-            status == TaskStatusType.QcTesting;
+            status == TaskStatusType.QcTesting ||
+            status == TaskStatusType.Rework;
 
         public static void ApplyStatusTransition(TaskEntity task, TaskStatusType newStatus, DateTime now)
         {

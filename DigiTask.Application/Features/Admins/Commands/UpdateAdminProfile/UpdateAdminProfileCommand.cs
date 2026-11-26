@@ -17,6 +17,8 @@ namespace DigiTask.Application.Features.Admins.Commands.UpdateAdminProfile
         public bool RemoveProfileImage { get; set; }
         [BindNever]
         public bool ManagementOnly { get; set; }
+        [BindNever]
+        public bool AdminOnly { get; set; }
     }
 
     public class UpdateAdminProfileCommandHandler
@@ -48,6 +50,8 @@ namespace DigiTask.Application.Features.Admins.Commands.UpdateAdminProfile
                 throw new KeyNotFoundException("Admin profile not found.");
             if (request.ManagementOnly && admin.Role != RoleType.Management)
                 throw new KeyNotFoundException("Management profile not found.");
+            if (request.AdminOnly && admin.Role != RoleType.SuperAdmin)
+                throw new KeyNotFoundException("Admin profile not found.");
 
             if (string.IsNullOrWhiteSpace(request.Name))
                 throw new ArgumentException("Name is required.");

@@ -42,14 +42,14 @@ namespace DigiTask.Infrastructure.Repositories
             var query = _context.Tasks
              .Include(x => x.TaskAssignees)
                  .ThenInclude(x => x.Employee)
-             .Include(x => x.AssignedBy)
-             .Include(x => x.Attachments)
              .Include(x => x.SubTasks.Where(st => !st.IsDeleted))
                  .ThenInclude(st => st.AssignedTo)
              .Include(x => x.SubTasks.Where(st => !st.IsDeleted))
                  .ThenInclude(st => st.Activities)
              .Include(x => x.Activities)
              .Where(x => !x.IsDeleted)
+             .AsNoTracking()
+             .AsSplitQuery()
              .AsQueryable();
 
             if (assignedToMe && userId.HasValue)
@@ -401,19 +401,53 @@ namespace DigiTask.Infrastructure.Repositories
                 employeesQuery = employeesQuery.Where(x => x.Department == department.Value);
             }
 
-            var employees = await employeesQuery.ToListAsync();
+            var employees = await employeesQuery
+                .AsNoTracking()
+                .ToListAsync();
+            if (employees.Count == 0)
+            {
+                return new List<EmployeePerformanceDto>();
+            }
+
             var departmentNames = await _context.Departments
                 .AsNoTracking()
                 .ToDictionaryAsync(x => x.Id, x => x.DepartmentName);
 
+            var employeeIdArray = employees.Select(employee => employee.Id).ToArray();
+            var employeeIds = employeeIdArray.ToHashSet();
             var allTasks = await _context.Tasks
                 .Include(t => t.TaskAssignees)
-                .Where(x => !x.IsDeleted)
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted &&
+                    ((x.CreatedAt >= fromDate && x.CreatedAt < toDate) ||
+                     (x.Status != TaskStatusType.Completed && x.Status != TaskStatusType.Done)))
+                .Where(x =>
+                    employeeIdArray.Contains(x.AssignedToId) ||
+                    x.TaskAssignees.Any(assignee => employeeIdArray.Contains(assignee.EmployeeId)))
                 .ToListAsync();
 
-            var periodTasks = allTasks
-                .Where(x => x.CreatedAt >= fromDate && x.CreatedAt < toDate)
-                .ToList();
+            var tasksByEmployee = new Dictionary<int, List<TaskEntity>>();
+            foreach (var task in allTasks)
+            {
+                foreach (var employeeId in task.TaskAssignees
+                    .Select(assignee => assignee.EmployeeId)
+                    .Append(task.AssignedToId)
+                    .Distinct())
+                {
+                    if (!employeeIds.Contains(employeeId))
+                    {
+                        continue;
+                    }
+
+                    if (!tasksByEmployee.TryGetValue(employeeId, out var employeeTasks))
+                    {
+                        employeeTasks = new List<TaskEntity>();
+                        tasksByEmployee[employeeId] = employeeTasks;
+                    }
+
+                    employeeTasks.Add(task);
+                }
+            }
 
             var avatarColors = new[]
             {
@@ -461,12 +495,11 @@ namespace DigiTask.Infrastructure.Repositories
 
             foreach (var emp in employees)
             {
-                var empAllTasks = allTasks
-                    .Where(t => (t.TaskAssignees != null && t.TaskAssignees.Any(a => a.EmployeeId == emp.Id)) || t.AssignedToId == emp.Id)
-                    .ToList();
-
-                var empPeriodTasks = periodTasks
-                    .Where(t => (t.TaskAssignees != null && t.TaskAssignees.Any(a => a.EmployeeId == emp.Id)) || t.AssignedToId == emp.Id)
+                var empAllTasks = tasksByEmployee.TryGetValue(emp.Id, out var employeeTasks)
+                    ? employeeTasks
+                    : new List<TaskEntity>();
+                var empPeriodTasks = empAllTasks
+                    .Where(task => task.CreatedAt >= fromDate && task.CreatedAt < toDate)
                     .ToList();
 
                 int assignedCount = empPeriodTasks.Count;
@@ -717,7 +750,8 @@ namespace DigiTask.Infrastructure.Repositories
             int? year,
             DateTime? startDate,
             DateTime? endDate,
-            DateTime now)
+            DateTime now,
+            bool summaryOnly = false)
         {
             var today = now.Date;
             int targetYear = (year.HasValue && year.Value > 2000 && year.Value < 2100) ? year.Value : today.Year;
@@ -850,15 +884,22 @@ namespace DigiTask.Infrastructure.Repositories
             if (employeeId.HasValue && employeeId.Value > 0)
                 employeesQuery = employeesQuery.Where(x => x.Id == employeeId.Value);
 
-            var employees = await employeesQuery.ToListAsync();
+            var employees = await employeesQuery
+                .AsNoTracking()
+                .ToListAsync();
             var departmentNames = await _context.Departments
                 .AsNoTracking()
                 .ToDictionaryAsync(x => x.Id, x => x.DepartmentName);
 
             var tasksQuery = _context.Tasks
                 .Include(t => t.TaskAssignees)
-                .Include(t => t.Activities)
+                .AsNoTracking()
                 .Where(x => !x.IsDeleted);
+
+            if (!summaryOnly)
+            {
+                tasksQuery = tasksQuery.Include(t => t.Activities);
+            }
 
             if (normalizedFilter != "all" && normalizedFilter != "all-time")
             {
@@ -871,6 +912,24 @@ namespace DigiTask.Infrastructure.Repositories
             var tasks = await tasksQuery
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
+
+            var tasksByEmployee = new Dictionary<int, List<TaskEntity>>();
+            foreach (var task in tasks)
+            {
+                foreach (var assigneeId in task.TaskAssignees
+                    .Select(assignee => assignee.EmployeeId)
+                    .Append(task.AssignedToId)
+                    .Distinct())
+                {
+                    if (!tasksByEmployee.TryGetValue(assigneeId, out var employeeTasks))
+                    {
+                        employeeTasks = new List<TaskEntity>();
+                        tasksByEmployee[assigneeId] = employeeTasks;
+                    }
+
+                    employeeTasks.Add(task);
+                }
+            }
 
             bool IsCompletedOnTime(TaskEntity task) =>
                 TaskMetricsHelper.IsTaskCompleted(task.Status) &&
@@ -911,9 +970,9 @@ namespace DigiTask.Infrastructure.Repositories
 
             foreach (var emp in employees)
             {
-                var empTasks = tasks
-                    .Where(t => (t.TaskAssignees != null && t.TaskAssignees.Any(a => a.EmployeeId == emp.Id)) || t.AssignedToId == emp.Id)
-                    .ToList();
+                var empTasks = tasksByEmployee.TryGetValue(emp.Id, out var employeeTasks)
+                    ? employeeTasks
+                    : new List<TaskEntity>();
 
                 var taskDetails = new List<ReportTaskDetailDto>();
                 int completedOnTimeCount = 0;
@@ -932,7 +991,9 @@ namespace DigiTask.Infrastructure.Repositories
                     bool isInProgress = (t.Status == TaskStatusType.InProgress);
                     bool isPending = !isCompleted && !isInProgress && !isPendingOverdue;
 
-                    double taskHours = TaskMetricsHelper.CalculateTotalWorkingHours(t, now);
+                    double taskHours = summaryOnly
+                        ? 0
+                        : TaskMetricsHelper.CalculateTotalWorkingHours(t, now);
                     totalEmpHours += taskHours;
 
                     if (isOnTime) completedOnTimeCount++;
@@ -941,23 +1002,26 @@ namespace DigiTask.Infrastructure.Repositories
                     if (isPending) pendingCount++;
                     if (isPendingOverdue) pendingOverdueCount++;
 
-                    taskDetails.Add(new ReportTaskDetailDto
+                    if (!summaryOnly)
                     {
-                        TaskId = t.Id,
-                        TaskName = t.TaskName,
-                        Priority = t.Priority,
-                        PriorityName = t.Priority.ToString(),
-                        Status = t.Status,
-                        StatusName = t.Status.ToString(),
-                        CreatedAt = t.CreatedAt,
-                        Deadline = t.Deadline,
-                        CompletedAt = t.CompletedAt,
-                        WorkedHours = taskHours,
-                        FormattedWorkedTime = TaskMetricsHelper.FormatWorkingTime(taskHours),
-                        IsCompleted = isCompleted,
-                        IsOnTime = isOnTime,
-                        IsOverdue = isOverdue
-                    });
+                        taskDetails.Add(new ReportTaskDetailDto
+                        {
+                            TaskId = t.Id,
+                            TaskName = t.TaskName,
+                            Priority = t.Priority,
+                            PriorityName = t.Priority.ToString(),
+                            Status = t.Status,
+                            StatusName = t.Status.ToString(),
+                            CreatedAt = t.CreatedAt,
+                            Deadline = t.Deadline,
+                            CompletedAt = t.CompletedAt,
+                            WorkedHours = taskHours,
+                            FormattedWorkedTime = TaskMetricsHelper.FormatWorkingTime(taskHours),
+                            IsCompleted = isCompleted,
+                            IsOnTime = isOnTime,
+                            IsOverdue = isOverdue
+                        });
+                    }
                 }
 
                 int completedTotal = completedOnTimeCount + completedOverdueCount;
@@ -1019,7 +1083,7 @@ namespace DigiTask.Infrastructure.Repositories
                         sliceTasks.Sum(t => TaskMetricsHelper.CalculateTotalWorkingHours(t, now)));
                 }
 
-                if (granularity == "day")
+                if (!summaryOnly && granularity == "day")
                 {
                     int dayCount = Math.Max(1, (int)Math.Ceiling((toDate - fromDate).TotalDays));
                     if (dayCount > 14) dayCount = 7;
@@ -1047,7 +1111,7 @@ namespace DigiTask.Infrastructure.Repositories
                         });
                     }
                 }
-                else if (granularity == "week")
+                else if (!summaryOnly && granularity == "week")
                 {
                     var totalPeriodDays = Math.Max(1, (toDate - fromDate).TotalDays);
                     var weekSliceDays = totalPeriodDays / 4.0;
@@ -1075,7 +1139,7 @@ namespace DigiTask.Infrastructure.Repositories
                         });
                     }
                 }
-                else
+                else if (!summaryOnly)
                 {
                     int sliceCount = 6;
                     if (normalizedFilter == "last-3-months" || normalizedFilter == "3-months") sliceCount = 3;
@@ -1175,6 +1239,15 @@ namespace DigiTask.Infrastructure.Repositories
                     WeeklyTrends = weeklyTrends,
                     Tasks = taskDetails
                 });
+            }
+
+            if (summaryOnly)
+            {
+                return new TaskReportDto
+                {
+                    Summary = new ReportPeriodSummaryDto { FilterLabel = filterLabel },
+                    EmployeeReports = employeeReports
+                };
             }
 
             // Overall Summary

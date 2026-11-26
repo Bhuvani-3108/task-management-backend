@@ -1,9 +1,9 @@
 using DigiTask.Application.DTOs;
+using DigiTask.Application.Common.Validation;
 using DigiTask.Application.Interfaces;
 using DigiTask.Core.Entities;
 using DigiTask.Core.Enum;
 using MediatR;
-using System.Net.Mail;
 
 namespace DigiTask.Application.Features.Admins.Commands.CreateManagement
 {
@@ -39,24 +39,13 @@ namespace DigiTask.Application.Features.Admins.Commands.CreateManagement
             CreateManagementCommand request,
             CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(request.Name))
-                throw new ArgumentException("Name is required.");
-            if (string.IsNullOrWhiteSpace(request.Email))
-                throw new ArgumentException("Email is required.");
-            var name = request.Name.Trim();
-            var email = request.Email.Trim().ToLowerInvariant();
-            if (name.Length > 200)
-                throw new ArgumentException("Name must be at most 200 characters.");
-            try
-            {
-                _ = new MailAddress(email);
-            }
-            catch (FormatException)
-            {
-                throw new ArgumentException("Invalid email address.");
-            }
+            var (name, email) = AdminValidation.Validate(
+                request.Name,
+                request.Email);
 
-            ValidatePassword(request.Password, request.ConfirmPassword);
+            AdminValidation.ValidatePassword(
+                request.Password,
+                request.ConfirmPassword);
 
             if (await _adminRepository.GetByEmailAsync(email) != null ||
                 await _employeeRepository.GetByEmailAsync(email) != null)
@@ -82,19 +71,5 @@ namespace DigiTask.Application.Features.Admins.Commands.CreateManagement
             };
         }
 
-        private static void ValidatePassword(string password, string confirmPassword)
-        {
-            if (string.IsNullOrWhiteSpace(password))
-                throw new ArgumentException("Password is required.");
-            if (password != confirmPassword)
-                throw new ArgumentException("Password and Confirm Password do not match.");
-            if (password.Length < 8 ||
-                !password.Any(char.IsUpper) ||
-                !password.Any(char.IsLower) ||
-                !password.Any(char.IsDigit) ||
-                !password.Any(ch => !char.IsLetterOrDigit(ch)))
-                throw new ArgumentException(
-                    "Password must be at least 8 characters and include uppercase, lowercase, a number, and a special character.");
-        }
     }
 }

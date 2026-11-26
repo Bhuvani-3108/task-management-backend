@@ -15,6 +15,7 @@ namespace DigiTask.Application.Features.Reports.Queries.GetTaskReport
         public int? Year { get; set; }
         public DateTime? StartDate { get; set; }
         public DateTime? EndDate { get; set; }
+        public bool SummaryOnly { get; set; }
         public int CurrentUserId { get; set; }
         public string? CurrentUserEmail { get; set; }
         public RoleType CurrentUserRole { get; set; }
@@ -95,7 +96,8 @@ namespace DigiTask.Application.Features.Reports.Queries.GetTaskReport
                 request.Year,
                 request.StartDate,
                 request.EndDate,
-                _dateTimeProvider.Now);
+                _dateTimeProvider.Now,
+                request.SummaryOnly);
         }
     }
 }
