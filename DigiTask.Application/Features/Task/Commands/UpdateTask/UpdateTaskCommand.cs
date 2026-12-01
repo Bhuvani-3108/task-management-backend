@@ -25,6 +25,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
 
         public DateTime? Deadline { get; set; }
 
+        public bool? DeadlineHasTime { get; set; }
+
         public PriorityType? Priority { get; set; }
 
         public string? Description { get; set; }
@@ -78,6 +80,13 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
             UpdateTaskCommand request,
             CancellationToken cancellationToken)
         {
+            if (request.Deadline.HasValue && request.DeadlineHasTime == false)
+            {
+                request.Deadline = TaskValidation.NormalizeDeadline(
+                    request.Deadline.Value,
+                    hasTime: false);
+            }
+
             var task = await _taskRepository.GetByIdWithAssigneesAsync(request.Id);
 
             TaskValidation.Validate(
@@ -133,20 +142,27 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
 
                 task.Priority = request.Priority.Value;
             }
-            if (request.Deadline.HasValue &&
-                task.Deadline != request.Deadline.Value)
+            if (request.Deadline.HasValue)
             {
-                task.Activities.Add(new TaskActivityEntity
-                {
-                    ActivityType = TaskActivityType.DeadlineChanged,
-                    ChangedById = request.UpdatedById,
-                    ChangedByRole = request.UpdatedByRole,
-                    OldValue = task.Deadline.ToString("dd MMM yyyy hh:mm tt"),
-                    NewValue = request.Deadline.Value.ToString("dd MMM yyyy hh:mm tt"),
-                    CreatedAt = _dateTimeProvider.Now
-                });
+                var updatedDeadlineHasTime = request.DeadlineHasTime ?? task.DeadlineHasTime;
+                var deadlineChanged = task.Deadline != request.Deadline.Value;
+                var deadlineTimeModeChanged = task.DeadlineHasTime != updatedDeadlineHasTime;
 
-                task.Deadline = request.Deadline.Value;
+                if (deadlineChanged || deadlineTimeModeChanged)
+                {
+                    task.Activities.Add(new TaskActivityEntity
+                    {
+                        ActivityType = TaskActivityType.DeadlineChanged,
+                        ChangedById = request.UpdatedById,
+                        ChangedByRole = request.UpdatedByRole,
+                        OldValue = task.Deadline.ToString("dd MMM yyyy hh:mm tt"),
+                        NewValue = request.Deadline.Value.ToString("dd MMM yyyy hh:mm tt"),
+                        CreatedAt = _dateTimeProvider.Now
+                    });
+
+                    task.Deadline = request.Deadline.Value;
+                    task.DeadlineHasTime = updatedDeadlineHasTime;
+                }
             }
 
 
@@ -416,6 +432,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.UpdateTask
                 AssignedByName = assignedByName,
 
                 Deadline = task.Deadline,
+                DeadlineHasTime = task.DeadlineHasTime,
                 Priority = task.Priority,
                 Description = task.Description,
                 Status = task.Status,

@@ -1,4 +1,4 @@
-﻿using DigiTask.Core.Entities;
+using DigiTask.Core.Entities;
 using DigiTask.Core.Enum;
 namespace DigiTask.Core.Entities
 {
@@ -21,6 +21,8 @@ namespace DigiTask.Core.Entities
         public RoleType AssignedByRole { get; set; }
 
         public DateTime Deadline { get; set; }
+
+        public bool DeadlineHasTime { get; set; } = true;
 
         public PriorityType Priority { get; set; }
 

@@ -22,6 +22,8 @@ namespace DigiTask.Core.Entities
 
         public DateTime Deadline { get; set; }
 
+        public bool DeadlineHasTime { get; set; } = true;
+
         public PriorityType Priority { get; set; }
 
         public string Description { get; set; } = string.Empty;

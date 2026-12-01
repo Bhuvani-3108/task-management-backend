@@ -22,6 +22,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
 
         public DateTime? Deadline { get; set; }
 
+        public bool? DeadlineHasTime { get; set; }
+
         public PriorityType? Priority { get; set; }
 
         public string? Description { get; set; }
@@ -162,21 +164,33 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                 subTask.Priority = request.Priority.Value;
             }
 
-            if (request.Deadline.HasValue &&
-                request.Deadline.Value != subTask.Deadline)
+            if (request.Deadline.HasValue)
             {
-                subTask.Activities.Add(new SubTaskActivityEntity
-                {
-                    SubTaskId = subTask.Id,
-                    ActivityType = SubTaskActivityType.DeadlineChanged,
-                    ChangedById = currentUserId,
-                    ChangedByRole = request.UpdatedByRole,
-                    OldValue = subTask.Deadline.ToString("dd-MM-yyyy HH:mm"),
-                    NewValue = request.Deadline.Value.ToString("dd-MM-yyyy HH:mm"),
-                    CreatedAt = _dateTimeProvider.Now
-                });
+                var updatedDeadlineHasTime = request.DeadlineHasTime ?? subTask.DeadlineHasTime;
+                var updatedDeadline = TaskValidation.NormalizeDeadline(
+                    request.Deadline.Value,
+                    updatedDeadlineHasTime);
+                var deadlineChanged = updatedDeadline != subTask.Deadline;
+                var deadlineTimeModeChanged = updatedDeadlineHasTime != subTask.DeadlineHasTime;
 
-                subTask.Deadline = request.Deadline.Value;
+                if (deadlineChanged || deadlineTimeModeChanged)
+                {
+                    subTask.Activities.Add(new SubTaskActivityEntity
+                    {
+                        SubTaskId = subTask.Id,
+                        ActivityType = SubTaskActivityType.DeadlineChanged,
+                        ChangedById = currentUserId,
+                        ChangedByRole = request.UpdatedByRole,
+                        OldValue = subTask.Deadline.ToString(
+                            subTask.DeadlineHasTime ? "dd-MM-yyyy HH:mm" : "dd-MM-yyyy"),
+                        NewValue = updatedDeadline.ToString(
+                            updatedDeadlineHasTime ? "dd-MM-yyyy HH:mm" : "dd-MM-yyyy"),
+                        CreatedAt = _dateTimeProvider.Now
+                    });
+
+                    subTask.Deadline = updatedDeadline;
+                    subTask.DeadlineHasTime = updatedDeadlineHasTime;
+                }
             }
 
 
@@ -322,6 +336,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.UpdateSubTask
                     ? $"{assignedEmployee.FirstName} {assignedEmployee.LastName}"
                     : string.Empty,
                 Deadline = subTask.Deadline,
+                DeadlineHasTime = subTask.DeadlineHasTime,
                 Priority = subTask.Priority,
                 Description = subTask.Description,
                 Status = subTask.Status,

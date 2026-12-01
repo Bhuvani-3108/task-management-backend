@@ -23,6 +23,8 @@ namespace DigiTask.Application.DTOs
 
         public DateTime Deadline { get; set; }
 
+        public bool DeadlineHasTime { get; set; } = true;
+
         public PriorityType Priority { get; set; }
 
         public required string Description { get; set; }
@@ -58,6 +60,8 @@ namespace DigiTask.Application.DTOs
 
         public DateTime Deadline { get; set; }
 
+        public bool DeadlineHasTime { get; set; } = true;
+
         public PriorityType Priority { get; set; }
 
         public required string Description { get; set; }
@@ -74,6 +78,8 @@ namespace DigiTask.Application.DTOs
         public int? AssignedToId { get; set; }
 
         public DateTime? Deadline { get; set; }
+
+        public bool? DeadlineHasTime { get; set; }
 
         public PriorityType? Priority { get; set; }
 

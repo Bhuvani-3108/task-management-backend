@@ -23,6 +23,11 @@ namespace DigiTask.Application.Common.Validation
             ValidateDeadline(request.Deadline, dateTimeProvider);
         }
 
+        public static DateTime NormalizeDeadline(DateTime deadline, bool hasTime)
+        {
+            return hasTime ? deadline : deadline.AddMinutes(1).AddMilliseconds(-1);
+        }
+
         public static void Validate(
             UpdateTaskCommand request,
             TaskEntity task)
