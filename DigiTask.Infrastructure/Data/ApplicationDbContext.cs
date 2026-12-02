@@ -46,6 +46,14 @@ namespace DigiTask.Infrastructure.Data
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.Entity<TaskEntity>()
+                .Property(t => t.DeadlineHasTime)
+                .HasDefaultValue(true);
+
+            modelBuilder.Entity<SubTaskEntity>()
+                .Property(t => t.DeadlineHasTime)
+                .HasDefaultValue(true);
+
+            modelBuilder.Entity<TaskEntity>()
                 .HasOne(t => t.AssignedTo)
                 .WithMany(e => e.AssignedTasks)
                 .HasForeignKey(t => t.AssignedToId)

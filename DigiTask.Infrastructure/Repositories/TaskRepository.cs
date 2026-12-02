@@ -293,8 +293,10 @@ namespace DigiTask.Infrastructure.Repositories
                 AssignedByRole = x.AssignedByRole,
 
                 Deadline = x.Deadline,
+                DeadlineHasTime = x.DeadlineHasTime,
                 Priority = x.Priority,
                 Status = x.Status,
+                CompletedAt = x.CompletedAt,
                 CreatedAt = x.CreatedAt,
                 WorkingHours = TaskMetricsHelper.GetWorkingHours(x),
                 WorkedTime = TaskMetricsHelper.GetWorkingHours(x)

@@ -28,6 +28,8 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
 
         public DateTime Deadline { get; set; }
 
+        public bool DeadlineHasTime { get; set; } = true;
+
         public PriorityType Priority { get; set; }
 
         public string? Description { get; set; } 
@@ -74,6 +76,9 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
             CreateTaskCommand request,
             CancellationToken cancellationToken)
         {
+            request.Deadline = TaskValidation.NormalizeDeadline(
+                request.Deadline,
+                request.DeadlineHasTime);
             TaskValidation.Validate(request, _dateTimeProvider);
             TaskValidation.ValidateImages(request.Images);
 
@@ -105,6 +110,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
                 AssignedToId = request.AssignedToIds.First(),
                 AssignedById = request.AssignedById,
                 Deadline = request.Deadline,
+                DeadlineHasTime = request.DeadlineHasTime,
                 Priority = request.Priority,
                 Description = request.Description?.Trim() ?? string.Empty,
                 AssignedByRole = request.AssignedByRole,
@@ -207,6 +213,7 @@ namespace DigiTask.Application.Features.Tasks.Commands.CreateTask
                 AssignedById = createdTask.AssignedById,
                 AssignedByName = assignedByName,
                 Deadline = createdTask.Deadline,
+                DeadlineHasTime = createdTask.DeadlineHasTime,
                 Priority = createdTask.Priority,
                 Description = createdTask.Description,
                 Status = createdTask.Status,

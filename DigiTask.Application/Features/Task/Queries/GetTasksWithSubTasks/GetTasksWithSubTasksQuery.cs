@@ -65,6 +65,7 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTasksWithSubTasks
                         ? $"{st.AssignedTo.FirstName} {st.AssignedTo.LastName}"
                         : string.Empty,
                     Deadline = st.Deadline,
+                    DeadlineHasTime = st.DeadlineHasTime,
                     Priority = st.Priority,
                     Description = st.Description,
                     Status = st.Status,

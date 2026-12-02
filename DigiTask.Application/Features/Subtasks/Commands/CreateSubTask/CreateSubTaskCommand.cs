@@ -1,4 +1,4 @@
-﻿
+
 ﻿using DigiTask.Application.Common.Helpers;
 using DigiTask.Application.Common.Validation;
 using DigiTask.Application.DTOs;
@@ -26,6 +26,8 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
         public RoleType AssignedByRole { get; set; }
 
         public DateTime Deadline { get; set; }
+
+        public bool DeadlineHasTime { get; set; } = true;
 
         public PriorityType Priority { get; set; }
 
@@ -69,6 +71,9 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
             CreateSubTaskCommand request,
             CancellationToken cancellationToken)
         {
+            request.Deadline = TaskValidation.NormalizeDeadline(
+                request.Deadline,
+                request.DeadlineHasTime);
             SubTaskValidation.Validate(request, _dateTimeProvider);
 
             var task =
@@ -108,6 +113,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
                 SubTaskName = request.SubTaskName.Trim(),
                 AssignedToId = request.AssignedToId,
                 Deadline = request.Deadline,
+                DeadlineHasTime = request.DeadlineHasTime,
                 Priority = request.Priority,
                 Description = request.Description.Trim(),
                 Status = TaskStatusType.ToDo,
@@ -179,6 +185,7 @@ namespace DigiTask.Application.Features.SubTasks.Commands.CreateSubTask
                 AssignedToId = createdSubTask.AssignedToId,
                 AssignedToName = $"{employee.FirstName} {employee.LastName}",
                 Deadline = createdSubTask.Deadline,
+                DeadlineHasTime = createdSubTask.DeadlineHasTime,
                 Priority = createdSubTask.Priority,
                 Description = createdSubTask.Description,
                 Status = createdSubTask.Status,

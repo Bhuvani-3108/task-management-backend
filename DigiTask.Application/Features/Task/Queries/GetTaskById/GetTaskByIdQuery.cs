@@ -106,6 +106,7 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTaskById
                         ? $"{st.AssignedTo.FirstName} {st.AssignedTo.LastName}"
                         : string.Empty,
                     Deadline = st.Deadline,
+                    DeadlineHasTime = st.DeadlineHasTime,
                     Priority = st.Priority,
                     Description = st.Description,
                     Status = st.Status,
@@ -136,6 +137,7 @@ namespace DigiTask.Application.Features.Tasks.Queries.GetTaskById
                 AssignedByName = assignedByName,
 
                 Deadline = task.Deadline,
+                DeadlineHasTime = task.DeadlineHasTime,
                 Priority = task.Priority,
                 Description = task.Description,
                 Status = task.Status,

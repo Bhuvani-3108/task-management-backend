@@ -86,6 +86,7 @@ namespace DigiTask.Application.Features.SubTasks.Queries.GetSubTaskById
                     : string.Empty,
 
                 Deadline = subTask.Deadline,
+                DeadlineHasTime = subTask.DeadlineHasTime,
                 Priority = subTask.Priority,
                 Description = subTask.Description,
                 Status = subTask.Status,

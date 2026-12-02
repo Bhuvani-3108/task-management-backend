@@ -17,9 +17,13 @@ namespace DigiTask.Application.DTOs
 
         public DateTime Deadline { get; set; }
 
+        public bool DeadlineHasTime { get; set; } = true;
+
         public PriorityType Priority { get; set; }
 
         public TaskStatusType Status { get; set; }
+
+        public DateTime? CompletedAt { get; set; }
 
         public DateTime CreatedAt { get; set; }
 
